@@ -1,10 +1,21 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.44';
+export const APP_VERSION = '1.7.45';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.45',
+    date: '2026-11-27',
+    items: [
+      'Reference photos. During a workout, tap the gear on any exercise and the top of the panel shows a start photo and a finish photo. Tap a photo to enlarge it.',
+      '47 exercises have library photos. Where the library only has a close match (a different machine or grip), the panel says so.',
+      'No photo, or the wrong one? Tap “Add a photo” to use your own from the camera or photo library, for example a shot of your PT handout. Your photos are included in backups.',
+      '“Search for a demo” opens an image search for that exercise.',
+      'Photos download once in the background, then work offline.',
+    ],
+  },
   {
     v: '1.7.44',
     date: '2026-11-27',

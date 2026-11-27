@@ -8,6 +8,7 @@ import { checkOnboarding } from './onboarding.js';
 import { migrateNewTemplates } from './migrate-data.js';
 import { captureStravaFragment } from './strava-client.js';
 import { toast } from './ui-feedback.js';
+import { warmPhotoCache } from './exercise-photos.js';
 
 const TABS = {
   log: renderLogTab,
@@ -54,6 +55,8 @@ async function init() {
   } catch (e) { /* non-fatal */ }
   await seedIfEmpty();
   await migrateNewTemplates();
+  // Pull the exercise reference photos into the offline cache in the background (once).
+  setTimeout(() => { warmPhotoCache(); }, 5000);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').then(reg => {
       // Force an update check on load and whenever the app regains focus. Installed iOS

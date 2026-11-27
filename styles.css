@@ -236,6 +236,17 @@ button svg, .icon-inline, .set-num svg, span svg, b svg, p svg { vertical-align:
 .ex-settings-btn:active { opacity: 1; }
 .ex-settings-panel { margin: 4px 0 10px; padding: 10px 12px; background: var(--surface-hi); border: 1px solid var(--border); border-radius: var(--r-md); }
 .ex-settings-panel .ex-setup-input, .ex-settings-panel .ex-note-input { width: 100%; box-sizing: border-box; }
+.ex-ref { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.ex-ref-frames { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.ex-ref-frames.ex-ref-stack { grid-template-columns: 1fr; }
+.ex-ref-frames figure { margin: 0; min-width: 0; }
+.ex-ref-img { display: block; width: 100%; height: auto; min-height: 40px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface); cursor: zoom-in; }
+.ex-ref-stack .ex-ref-img { cursor: zoom-out; }
+.ex-ref-frames figcaption { font-size: 11px; color: var(--text-3); margin-top: 2px; text-align: center; }
+.ex-ref-msg { margin: 6px 0 0; }
+.ex-ref-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+.ex-ref-actions .btn { min-height: 36px; font-size: 13px; padding: 6px 12px; }
+.ex-ref-link { font-size: 13px; color: var(--text-2); text-decoration: underline; padding: 8px 2px; }
 .side-toggle { display: flex; gap: 6px; margin-top: 4px; }
 .side-opt { flex: 1; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--text-2); font-size: 13px; font-weight: 700; cursor: pointer; }
 .side-opt.on { border-color: var(--blue); color: var(--text); background: color-mix(in srgb, var(--blue) 12%, var(--surface)); }

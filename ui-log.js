@@ -10,6 +10,7 @@ import { groupExercises, roundSlots, leaveSuperset } from './supersets.js';
 import { resolveVariant, isRotating } from './rotation.js';
 import { enableReorderDrag } from './reorder-drag.js';
 import { icon } from './icons.js';
+import { mountReferencePhoto } from './ui-exercise-photo.js';
 export { groupExercises, roundSlots, leaveSuperset };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -882,6 +883,7 @@ function buildExerciseCard(exIdx, exDef, prev, sessionEx, el, variants = null) {
 
 // Per-exercise ⚙ settings — ONE implementation for standalone cards AND every
 // member of a superset, so linking exercises never loses features. Renders:
+//   • reference photo — library start/finish pair or the user's own (ui-exercise-photo.js)
 //   • start side (unilateral only) — persisted on the exercise def
 //   • machine setup — persisted on the def, surfaced as a chip above the sets
 //   • this-workout note — per session exercise (activeSession.exercises[exIdx].notes)
@@ -924,6 +926,8 @@ function attachExerciseSettings(opts) {
     ${supersetControls}
   `;
   panelHost.appendChild(panel);
+  // Reference photo sits at the top of the panel; it loads the first time the panel opens.
+  const refPhoto = mountReferencePhoto(panel, exDef);
 
   const renderSetupLine = () => {
     if (!setupLine) return;
@@ -931,7 +935,7 @@ function attachExerciseSettings(opts) {
     setupLine.innerHTML = txt
       ? `<button type="button" class="ex-setup-chip" title="Edit in settings">${icon('settingsGear', 13)} ${esc(txt)}</button>`
       : '';
-    setupLine.querySelector('.ex-setup-chip')?.addEventListener('click', () => panel.classList.remove('hidden'));
+    setupLine.querySelector('.ex-setup-chip')?.addEventListener('click', () => { panel.classList.remove('hidden'); refPhoto.load(); });
   };
   renderSetupLine();
 
@@ -984,8 +988,8 @@ function attachExerciseSettings(opts) {
 
   return {
     panel,
-    toggle: () => panel.classList.toggle('hidden'),
-    open: () => panel.classList.remove('hidden'),
+    toggle: () => { if (!panel.classList.toggle('hidden')) refPhoto.load(); },
+    open: () => { panel.classList.remove('hidden'); refPhoto.load(); },
   };
 }
 
