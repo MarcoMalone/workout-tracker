@@ -19,8 +19,8 @@ const ALL_EXERCISES = [
   { id: 'ex-half-kneeling-cable-row', name: 'Half-Kneeling Single-Arm Cable Row', bodyPartGroup: 'arms', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Pulley at chest height, single handle. Kneel facing the stack. Reach long at the front so the shoulder blade glides forward, then row to the hip; do not let the torso twist with the pull.' },
   { id: 'ex-cable-speed-rotation', name: 'Explosive Cable Rotation', bodyPartGroup: 'core', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Do this FIRST, while fresh. Stand side-on to the stack in your hitting/throwing stance, handle at chest height, arms long. Load into the back hip, then turn through as FAST as you can, hips first. Light weight: speed is the point. Slow return. End the set when you slow down.' },
   { id: 'ex-half-kneeling-cable-lift', name: 'Half-Kneeling Cable Lift', bodyPartGroup: 'core', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Rope on the LOW pulley. Kneel side-on, knee nearest the stack up. Pull from the near hip up and across past the far shoulder, turning through the upper back while hips stay square. Controlled, both directions.' },
-  // PT-prescribed thrower prep (Nov 2026): T-spine rotation + cuff/scap stability. They open Arm A (Thrower).
-  { id: 'ex-thread-the-needle', name: 'Thread the Needle (T-Spine)', bodyPartGroup: 'core', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: true, isBodyweight: true, notes: 'Warm-up, from PT. On all fours. Slide one arm under your body and through to the far side, then bring it back, put that hand behind your head and open your chest to the ceiling. Go slowly and breathe out as you open. If you have a band, anchor it to the side and loop it around the working shoulder, as in PT.' },
+  // Marco's daily PT drills (Nov 2026): T-spine rotation + cuff/scap stability. Library only, in no template.
+  { id: 'ex-thread-the-needle', name: 'Thread the Needle (T-Spine)', bodyPartGroup: 'core', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: true, isBodyweight: true, notes: 'From PT. On all fours. Slide one arm under your body and through to the far side, then bring it back, put that hand behind your head and open your chest to the ceiling. Go slowly and breathe out as you open. If you have a band, anchor it to the side and loop it around the working shoulder, as in PT.' },
   { id: 'ex-row-er-press', name: 'Row to External Rotation to Press', bodyPartGroup: 'arms', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Shoulder stabilizer, from PT. Face the stack, pulley at chest height, LIGHT weight (a band works too). 1) Row with the elbow at shoulder height. 2) Rotate the forearm up until the fist points at the ceiling. 3) Press straight up. Then reverse each step slowly. The elbow never drops below the shoulder. You should feel the back of the shoulder, not the front.' },
   { id: 'ex-bottoms-up-kb-press', name: 'Bottoms-Up KB Press', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Shoulder/cuff stability — kettlebell inverted, grip tight.' },
   // Same id as the old "Semi-Pronated DB Curls" so history/PRs carry over — Marco does
@@ -153,21 +153,19 @@ const ALL_TEMPLATES = [
     bodyPartGroup: 'arms',
     createdAt: 1794700800000,
     exercises: [
-      { exerciseId: 'ex-thread-the-needle', defaultSets: 2, targetReps: 8, order: 0 }, // per side, PT warm-up
-      { exerciseId: 'ex-row-er-press', defaultSets: 2, targetReps: 10, order: 1 }, // per side, light
-      { exerciseId: 'ex-cable-speed-rotation', defaultSets: 3, targetReps: 5, order: 2 }, // per side, light + fast
-      { exerciseId: 'ex-cg-lat-pulldown', variantIds: ['ex-cg-lat-pulldown', 'ex-mn-lat-pulldown', 'ex-wg-lat-pulldown'], variantMode: 'auto', defaultSets: 3, targetReps: 12, order: 3 },
-      { exerciseId: 'ex-half-kneeling-cable-row', defaultSets: 3, targetReps: 10, order: 4 }, // per side
-      { exerciseId: 'ex-semi-pronated-db-curls', defaultSets: 3, targetReps: 12, order: 5 },
-      { exerciseId: 'ex-hammer-curls', defaultSets: 2, targetReps: 10, optional: true, order: 6 },
-      { exerciseId: 'ex-rear-delt-fly-machine', defaultSets: 3, targetReps: 12, order: 7 },
-      { exerciseId: 'ex-reverse-cable-flys', defaultSets: 2, targetReps: 12, optional: true, order: 8 }, // lat finisher
-      { exerciseId: 'ex-half-kneeling-cable-lift', defaultSets: 2, targetReps: 8, order: 9 }, // per side
-      { exerciseId: 'ex-pallof-press', defaultSets: 2, targetReps: 10, order: 10 }, // per side
-      { exerciseId: 'ex-pallof-press-single-leg', defaultSets: 1, targetReps: 10, order: 11 }, // per side
-      { exerciseId: 'ex-cable-crunch', defaultSets: 2, targetReps: 12, optional: true, order: 12 },
+      { exerciseId: 'ex-cable-speed-rotation', defaultSets: 3, targetReps: 5, order: 0 }, // per side, light + fast
+      { exerciseId: 'ex-cg-lat-pulldown', variantIds: ['ex-cg-lat-pulldown', 'ex-mn-lat-pulldown', 'ex-wg-lat-pulldown'], variantMode: 'auto', defaultSets: 3, targetReps: 12, order: 1 },
+      { exerciseId: 'ex-half-kneeling-cable-row', defaultSets: 3, targetReps: 10, order: 2 }, // per side
+      { exerciseId: 'ex-semi-pronated-db-curls', defaultSets: 3, targetReps: 12, order: 3 },
+      { exerciseId: 'ex-hammer-curls', defaultSets: 2, targetReps: 10, optional: true, order: 4 },
+      { exerciseId: 'ex-rear-delt-fly-machine', defaultSets: 3, targetReps: 12, order: 5 },
+      { exerciseId: 'ex-reverse-cable-flys', defaultSets: 2, targetReps: 12, optional: true, order: 6 }, // lat finisher
+      { exerciseId: 'ex-half-kneeling-cable-lift', defaultSets: 2, targetReps: 8, order: 7 }, // per side
+      { exerciseId: 'ex-pallof-press', defaultSets: 2, targetReps: 10, order: 8 }, // per side
+      { exerciseId: 'ex-pallof-press-single-leg', defaultSets: 1, targetReps: 10, order: 9 }, // per side
+      { exerciseId: 'ex-cable-crunch', defaultSets: 2, targetReps: 12, optional: true, order: 10 },
       // Optional while the arm nerves are irritable (full-bodyweight traction on the plexus).
-      { exerciseId: 'ex-dead-hangs', defaultSets: 3, targetReps: null, defaultSeconds: 30, optional: true, order: 13 },
+      { exerciseId: 'ex-dead-hangs', defaultSets: 3, targetReps: null, defaultSeconds: 30, optional: true, order: 11 },
     ]
   },
 
@@ -350,6 +348,7 @@ export async function migrateNewTemplates() {
   await ensureArmAThrowerOptionals();
   await ensureArmAThrowerOptionalFlags();
   await ensureArmAThrowerMobility();
+  await ensureArmAThrowerDrillsOut();
 }
 
 // One-time: Marco wanted Hammer Curls and Reverse Cable Flys kept in Arm A (Thrower) as
@@ -606,23 +605,17 @@ async function ensureArmAThrowerOptionalFlags() {
   await setSetting(ARMA_THROWER_OPTFLAG_KEY, true);
 }
 
-// One-time (1.7.43): Arm A (Thrower) opens with Marco's two PT drills — Thread the Needle
-// (T-spine rotation) and Row to External Rotation to Press (cuff/scap stability) — and Dead
-// Hangs become OPTIONAL while his arm nerves are irritable. Inserts only what is missing,
-// at the front; touches no other slot's sets/reps; no-op without the Thrower template.
+// One-time (1.7.43): Dead Hangs become OPTIONAL in Arm A (Thrower) while Marco's arm nerves
+// are irritable. (1.7.43 also inserted his two PT drills at the front; he does those daily
+// as PT, not as a warm-up, so 1.7.44 stopped inserting them — see ensureArmAThrowerDrillsOut.)
+// Touches no other slot; no-op without the Thrower template.
 const ARMA_THROWER_MOBILITY_KEY = 'tplSync_armAThrowerMobility_2026_11';
 async function ensureArmAThrowerMobility() {
   if (await getSetting(ARMA_THROWER_MOBILITY_KEY)) return;
   const t = await getTemplate('tpl-arm-a-thrower');
   if (t && Array.isArray(t.exercises)) {
     const ex = t.exercises.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    const has = id => ex.some(e => e.exerciseId === id || (e.variantIds || []).includes(id));
     let changed = false;
-    const opener = [
-      { exerciseId: 'ex-thread-the-needle', defaultSets: 2, targetReps: 8 },
-      { exerciseId: 'ex-row-er-press', defaultSets: 2, targetReps: 10 },
-    ].filter(slot => !has(slot.exerciseId));
-    if (opener.length) { ex.unshift(...opener); changed = true; }
     for (const e of ex) if (e.exerciseId === 'ex-dead-hangs' && !e.optional) { e.optional = true; changed = true; }
     if (changed) {
       ex.forEach((e, i) => { e.order = i; });
@@ -631,4 +624,22 @@ async function ensureArmAThrowerMobility() {
     }
   }
   await setSetting(ARMA_THROWER_MOBILITY_KEY, true);
+}
+
+// One-time (1.7.44): take the two PT drills back out of Arm A (Thrower) on a device where
+// 1.7.43 already inserted them. They stay in the exercise library (daily PT, not a warm-up).
+const ARMA_THROWER_DRILLS_OUT_KEY = 'tplSync_armAThrowerDrillsOut_2026_11';
+async function ensureArmAThrowerDrillsOut() {
+  if (await getSetting(ARMA_THROWER_DRILLS_OUT_KEY)) return;
+  const t = await getTemplate('tpl-arm-a-thrower');
+  if (t && Array.isArray(t.exercises)) {
+    const drills = ['ex-thread-the-needle', 'ex-row-er-press'];
+    const ex = t.exercises.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).filter(e => !drills.includes(e.exerciseId));
+    if (ex.length !== t.exercises.length) {
+      ex.forEach((e, i) => { e.order = i; });
+      t.exercises = ex;
+      await addTemplate(t);
+    }
+  }
+  await setSetting(ARMA_THROWER_DRILLS_OUT_KEY, true);
 }

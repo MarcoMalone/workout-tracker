@@ -1,10 +1,18 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.43';
+export const APP_VERSION = '1.7.44';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.44',
+    date: '2026-11-27',
+    items: [
+      'Arm A (Thrower) no longer opens with Thread the Needle and Row to External Rotation to Press. They are daily PT, not a warm-up. Both stay in your exercise library.',
+      'Dead Hangs stay optional in Arm A (Thrower), and the new notes on curls and the half-kneeling row stay.',
+    ],
+  },
   {
     v: '1.7.43',
     date: '2026-11-27',
