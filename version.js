@@ -1,10 +1,19 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.42';
+export const APP_VERSION = '1.7.43';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.43',
+    date: '2026-11-27',
+    items: [
+      'Arm A (Thrower) now opens with your two PT drills: Thread the Needle for the upper back (2 sets of 8 per side) and Row to External Rotation to Press (2 sets of 10 per side, light).',
+      'Dead Hangs are optional in Arm A (Thrower) for now. While your arm nerves are irritable, keep your feet down and take only part of your weight, or skip them.',
+      'New coaching notes: lower DB Bicep Curls for 3 seconds to a straight elbow, and reach long at the front of the half-kneeling cable row.',
+    ],
+  },
   {
     v: '1.7.42',
     date: '2026-11-14',

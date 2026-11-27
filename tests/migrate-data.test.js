@@ -234,7 +234,7 @@ test('arm A (thrower): added once next to Arm A, Arm A untouched', async () => {
   const t = await getTemplate('tpl-arm-a-thrower');
   expect(t.name).toBe('Arm A (Thrower)');
   const ids = t.exercises.slice().sort((a, b) => a.order - b.order).map(e => e.exerciseId);
-  expect(ids[0]).toBe('ex-cable-speed-rotation');
+  expect(ids.slice(0, 3)).toEqual(['ex-thread-the-needle', 'ex-row-er-press', 'ex-cable-speed-rotation']);
   expect(ids.at(-1)).toBe('ex-dead-hangs');
   // Optional slots, each right after its partner.
   expect(ids[ids.indexOf('ex-semi-pronated-db-curls') + 1]).toBe('ex-hammer-curls');
@@ -284,6 +284,7 @@ test('arm B: lateral raises 6/side → 3/side, but an in-app number is left alon
 
 test('arm A (thrower) optionals: a 1.7.40 copy gets hammer curls + reverse flys inserted once, edits kept', async () => {
   await setSetting('tplSync_armAThrower_2026_11', true); // already added on the device
+  await setSetting('tplSync_armAThrowerMobility_2026_11', true); // later patch, tested separately
   await addTemplate({ id: 'tpl-arm-a-thrower', name: 'Arm A (Thrower)', bodyPartGroup: 'arms', exercises: [
     { exerciseId: 'ex-semi-pronated-db-curls', defaultSets: 4, targetReps: 10, order: 0 }, // in-app edit
     { exerciseId: 'ex-rear-delt-fly-machine', defaultSets: 3, targetReps: 12, order: 1 },
@@ -302,6 +303,7 @@ test('arm A (thrower) optionals: a 1.7.40 copy gets hammer curls + reverse flys 
 
 test('arm A (thrower) optional flags: hammer curls, reverse flys, cable crunch marked optional; nothing else changes', async () => {
   await setSetting('tplSync_armAThrower_2026_11', true);
+  await setSetting('tplSync_armAThrowerMobility_2026_11', true); // later patch, tested separately
   await setSetting('tplSync_armAThrowerOptionals_2026_11', true);
   await addTemplate({ id: 'tpl-arm-a-thrower', name: 'Arm A (Thrower)', bodyPartGroup: 'arms', exercises: [
     { exerciseId: 'ex-semi-pronated-db-curls', defaultSets: 3, targetReps: 12, order: 0 },
@@ -313,4 +315,48 @@ test('arm A (thrower) optional flags: hammer curls, reverse flys, cable crunch m
   const t = await getTemplate('tpl-arm-a-thrower');
   expect(t.exercises.map(e => !!e.optional)).toEqual([false, true, true, true]);
   expect(t.exercises[3]).toMatchObject({ defaultSets: 3, targetReps: 15 });
+});
+
+test('arm A (thrower) mobility: PT drills inserted at the front once, dead hangs optional, edits kept', async () => {
+  await setSetting('tplSync_armAThrower_2026_11', true);
+  await setSetting('tplSync_armAThrowerOptionals_2026_11', true);
+  await setSetting('tplSync_armAThrowerOptionalFlags_2026_11', true);
+  await addTemplate({ id: 'tpl-arm-a-thrower', name: 'Arm A (Thrower)', bodyPartGroup: 'arms', exercises: [
+    { exerciseId: 'ex-cable-speed-rotation', defaultSets: 4, targetReps: 5, order: 0 }, // in-app edit
+    { exerciseId: 'ex-cg-lat-pulldown', variantIds: ['ex-cg-lat-pulldown', 'ex-mn-lat-pulldown'], variantMode: 'auto', defaultSets: 3, targetReps: 12, order: 1 },
+    { exerciseId: 'ex-dead-hangs', defaultSets: 2, defaultSeconds: 20, order: 2 }, // in-app edit
+  ] });
+  await migrateNewTemplates();
+  await migrateNewTemplates(); // second run must not double-insert
+  const t = await getTemplate('tpl-arm-a-thrower');
+  expect(t.exercises.map(e => e.exerciseId)).toEqual([
+    'ex-thread-the-needle', 'ex-row-er-press', 'ex-cable-speed-rotation', 'ex-cg-lat-pulldown', 'ex-dead-hangs',
+  ]);
+  expect(t.exercises.map(e => e.order)).toEqual([0, 1, 2, 3, 4]);
+  expect(t.exercises[0]).toMatchObject({ defaultSets: 2, targetReps: 8 });
+  expect(t.exercises[1]).toMatchObject({ defaultSets: 2, targetReps: 10 });
+  expect(t.exercises[2].defaultSets).toBe(4);
+  expect(t.exercises[4]).toMatchObject({ defaultSets: 2, defaultSeconds: 20, optional: true });
+  expect(t.exercises.slice(0, 4).some(e => e.optional)).toBe(false);
+  for (const id of ['ex-thread-the-needle', 'ex-row-er-press']) {
+    expect((await getExercise(id)).isUnilateral).toBe(true);
+  }
+});
+
+test('arm A (thrower) mobility: a drill already added in-app is not duplicated; no template is a no-op', async () => {
+  await REWORK_DONE();
+  await migrateNewTemplates(); // no Thrower template on this device
+  expect(await getTemplate('tpl-arm-a-thrower')).toBeFalsy();
+  expect(await getSetting('tplSync_armAThrowerMobility_2026_11')).toBe(true);
+
+  globalThis.indexedDB = new IDBFactory(); _resetForTest(); await initDB();
+  await setSetting('tplSync_armAThrower_2026_11', true);
+  await addTemplate({ id: 'tpl-arm-a-thrower', name: 'Arm A (Thrower)', bodyPartGroup: 'arms', exercises: [
+    { exerciseId: 'ex-cable-speed-rotation', defaultSets: 3, targetReps: 5, order: 0 },
+    { exerciseId: 'ex-row-er-press', defaultSets: 3, targetReps: 10, order: 1 }, // he added it himself
+  ] });
+  await migrateNewTemplates();
+  const t = await getTemplate('tpl-arm-a-thrower');
+  expect(t.exercises.map(e => e.exerciseId)).toEqual(['ex-thread-the-needle', 'ex-cable-speed-rotation', 'ex-row-er-press']);
+  expect(t.exercises[2].defaultSets).toBe(3);
 });
