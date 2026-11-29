@@ -1,4 +1,4 @@
-import { calcE1RM, getBestE1RM, findPRIndices, percentChange, buildConsistencyMap, readinessScore, computeACWR, computeWeeklyVolume, goalStreak, detectStall, painSummary, suggestProgression, computeWeeklyCardio, weeklyCardioSeries, todayStatus, activityLoad, asymmetryBoard, efficiencyFactor, runEfficiencySeries } from '../metrics.js';
+import { calcE1RM, getBestE1RM, findPRIndices, percentChange, buildConsistencyMap, readinessScore, computeACWR, computeWeeklyVolume, goalStreak, checklistHistory, rescaleChecklistLog, parseChecklist, checklistText, detectStall, painSummary, suggestProgression, computeWeeklyCardio, weeklyCardioSeries, todayStatus, activityLoad, asymmetryBoard, efficiencyFactor, runEfficiencySeries } from '../metrics.js';
 
 describe('running efficiency', () => {
   test('efficiencyFactor = speed(m/min) / avgHr; null without HR/distance/time', () => {
@@ -344,4 +344,32 @@ test('buildConsistencyMap: session on first Monday of range maps to weekIdx=0,da
   expect(cell.dayIdx).toBe(0);
   expect(cell.level).toBe(3);
   expect(cell.activity).toBe('arms');
+});
+
+// ── checklist goals ───────────────────────────────────────────────────────────
+describe('checklist goals', () => {
+  const t = new Date(2026, 10, 29);
+  test('checklistHistory: full, partial and missed days; unfinished today is not counted', () => {
+    const log = { [gb(t, 0)]: 4, [gb(t, 1)]: 10, [gb(t, 2)]: 7, [gb(t, 4)]: 10 };
+    expect(checklistHistory(log, 10, { days: 5, today: t })).toEqual({ full: 2, partial: 1, missed: 1 });
+  });
+  test('checklistHistory: a full today counts, and days before the goal existed are not missed', () => {
+    const log = { [gb(t, 0)]: 10, [gb(t, 1)]: 3 };
+    expect(checklistHistory(log, 10, { days: 30, today: t, since: gb(t, 2) })).toEqual({ full: 1, partial: 1, missed: 1 });
+  });
+  test('rescaleChecklistLog: full days stay full and partial days stay partial when the list grows or shrinks', () => {
+    expect(rescaleChecklistLog({ a: 10, b: 6, c: 9 }, 10, 12)).toEqual({ a: 12, b: 6, c: 9 });
+    expect(rescaleChecklistLog({ a: 10, b: 6, c: 9 }, 10, 5)).toEqual({ a: 5, b: 4, c: 4 });
+  });
+  test('parseChecklist: groups, details after the first comma, ids kept for unchanged names', () => {
+    let n = 0;
+    const prev = [{ id: 'keep-me', title: 'Radial nerve glides', detail: '3×10', group: '' }];
+    const items = parseChecklist('Adductor rehab:\nSeated hip rotations, 2×12\n\nArm nerve:\nradial nerve glides, 3×12, slow\nBanded thread the needle', prev, () => `new-${++n}`);
+    expect(items).toEqual([
+      { id: 'new-1', title: 'Seated hip rotations', detail: '2×12', group: 'Adductor rehab' },
+      { id: 'keep-me', title: 'radial nerve glides', detail: '3×12, slow', group: 'Arm nerve' },
+      { id: 'new-2', title: 'Banded thread the needle', detail: '', group: 'Arm nerve' },
+    ]);
+    expect(parseChecklist(checklistText(items), items, () => 'x')).toEqual(items);
+  });
 });

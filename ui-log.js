@@ -1,5 +1,5 @@
-import { getTemplates, getTemplate, getExercise, getExercises, addExercise, getLastSessionForExercise, getSessionsForExercise, saveSession, getSetting, setSetting, addRunLog, addWalkLog, getRunLogs, getWalkLogs, getAllSessions, deleteTemplate, addTemplate, getReadiness, getReadinessLog, saveReadiness, getGoals, getGoalLog, saveGoals, setGoalProgress, getPainLog } from './db.js';
-import { readinessScore, goalStreak, painSummary, calcE1RM, getBestE1RM, suggestProgression, computeACWR, todayStatus } from './metrics.js';
+import { getTemplates, getTemplate, getExercise, getExercises, addExercise, getLastSessionForExercise, getSessionsForExercise, saveSession, getSetting, setSetting, addRunLog, addWalkLog, getRunLogs, getWalkLogs, getAllSessions, deleteTemplate, addTemplate, getReadiness, getReadinessLog, saveReadiness, getGoals, getGoalLog, saveGoals, setGoalProgress, getGoalChecks, setGoalChecked, getPainLog } from './db.js';
+import { readinessScore, goalStreak, checklistHistory, rescaleChecklistLog, parseChecklist, checklistText, painSummary, calcE1RM, getBestE1RM, suggestProgression, computeACWR, todayStatus } from './metrics.js';
 import { showHelpCenter } from './ui-help.js';
 import { switchTab } from './app.js';
 import { haptic } from './haptics.js';
@@ -389,11 +389,46 @@ function refreshGoals(el) {
   if (c) renderGoalsSection(c, el);
 }
 
+const isChecklist = g => Array.isArray(g.items) && g.items.length > 0;
+const goalTarget = g => (isChecklist(g) ? g.items.length : (g.target || 1));
+// Open/closed state of each checklist goal for this visit (default: open until done).
+const checklistOpen = new Map();
+
+function checklistRowHTML(g, log, checks, today) {
+  const target = g.items.length;
+  const ticked = new Set(((checks[g.id] || {})[today] || []).filter(id => g.items.some(it => it.id === id)));
+  const count = ticked.size;
+  const done = count >= target;
+  const streak = goalStreak(log[g.id] || {}, target);
+  const open = checklistOpen.has(g.id) ? checklistOpen.get(g.id) : !done;
+  const hist = checklistHistory(log[g.id] || {}, target, { days: 30, since: g.createdAt || null });
+  const histLine = (hist.full + hist.partial + hist.missed) > 0
+    ? `<p class="goal-cl-hist">Last 30 days: <b>${hist.full}</b> full · <b class="${hist.partial ? 'warn' : ''}">${hist.partial}</b> partial · <b>${hist.missed}</b> missed</p>` : '';
+  let group = null;
+  const items = g.items.map(it => {
+    let head = '';
+    if ((it.group || '') !== (group ?? '')) { group = it.group || ''; if (group) head = `<p class="goal-cl-group">${esc(group)}</p>`; }
+    const on = ticked.has(it.id);
+    return `${head}<button class="goal-cl-item${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-goal="${g.id}" data-item="${it.id}">
+      <span class="goal-cl-box">${on ? icon('check', 14) : ''}</span>
+      <span class="goal-cl-text"><span class="goal-cl-name">${esc(it.title)}</span>${it.detail ? `<span class="goal-cl-detail">${esc(it.detail)}</span>` : ''}</span>
+    </button>`;
+  }).join('');
+  return `<div class="goal-row goal-checklist${done ? ' goal-done' : ''}">
+    <button class="goal-cl-head" data-id="${g.id}" aria-expanded="${open}">
+      <span class="goal-main"><span class="goal-title">${esc(g.title)}</span><span class="goal-sub">${count}/${target}${done ? ' · done today' : ''}${streak > 0 ? ` · ${icon('flame', 13)} ${streak}` : ''}</span></span>
+      <span class="goal-cl-chev">${icon(open ? 'chevronUp' : 'chevronDown', 18)}</span>
+    </button>
+    ${open ? `<div class="goal-cl-body">${items}${histLine}<button class="goal-cl-edit" data-id="${g.id}">Edit list</button></div>` : ''}
+  </div>`;
+}
+
 async function renderGoalsSection(container, el) {
   if (!container) return;
-  const [goals, log] = await Promise.all([getGoals(), getGoalLog()]);
+  const [goals, log, checks] = await Promise.all([getGoals(), getGoalLog(), getGoalChecks()]);
   const today = localDateStr();
   const rows = goals.map(g => {
+    if (isChecklist(g)) return checklistRowHTML(g, log, checks, today);
     const target = g.target || 1;
     const count = (log[g.id] || {})[today] || 0;
     const done = count >= target;
@@ -412,10 +447,30 @@ async function renderGoalsSection(container, el) {
     ${goals.length ? `<div class="goals-list">${rows}</div>` : `<p class="goals-empty">No goals yet — tap + Goal to set a daily target like "3× 1-min hangs" or "PT every day."</p>`}
   `;
   container.querySelector('#add-goal-btn').addEventListener('click', () => showGoalModal(el, null));
-  container.querySelectorAll('.goal-main').forEach(m => m.addEventListener('click', () => showGoalModal(el, m.dataset.id)));
+  container.querySelectorAll('div.goal-main').forEach(m => m.addEventListener('click', () => showGoalModal(el, m.dataset.id)));
   container.querySelectorAll('.goal-inc').forEach(b => b.addEventListener('click', () => bumpGoal(b.dataset.id, 1, el)));
   container.querySelectorAll('.goal-dec').forEach(b => b.addEventListener('click', () => bumpGoal(b.dataset.id, -1, el)));
   container.querySelectorAll('.goal-toggle').forEach(b => b.addEventListener('click', () => toggleGoal(b.dataset.id, el)));
+  container.querySelectorAll('.goal-cl-head').forEach(b => b.addEventListener('click', () => {
+    checklistOpen.set(b.dataset.id, b.getAttribute('aria-expanded') !== 'true');
+    refreshGoals(el);
+  }));
+  container.querySelectorAll('.goal-cl-item').forEach(b => b.addEventListener('click', () => toggleChecklistItem(b.dataset.goal, b.dataset.item, el)));
+  container.querySelectorAll('.goal-cl-edit').forEach(b => b.addEventListener('click', () => showGoalModal(el, b.dataset.id)));
+}
+
+async function toggleChecklistItem(goalId, itemId, el) {
+  const [goals, checks] = await Promise.all([getGoals(), getGoalChecks()]);
+  const g = goals.find(x => x.id === goalId);
+  if (!g || !isChecklist(g)) return;
+  const today = localDateStr();
+  const valid = new Set(g.items.map(it => it.id));
+  const cur = new Set(((checks[goalId] || {})[today] || []).filter(id => valid.has(id)));
+  if (cur.has(itemId)) cur.delete(itemId); else cur.add(itemId);
+  // Keep the list open after the last tick so the "done" state is visible.
+  checklistOpen.set(goalId, true);
+  await setGoalChecked(goalId, today, [...cur]);
+  refreshGoals(el);
 }
 
 async function bumpGoal(id, delta, el) {
@@ -438,6 +493,7 @@ async function toggleGoal(id, el) {
 async function showGoalModal(el, goalId) {
   const goals = await getGoals();
   const existing = goalId ? goals.find(g => g.id === goalId) : null;
+  const wasChecklist = !!existing && isChecklist(existing);
   const overlay = document.getElementById('modal-overlay');
   overlay.classList.remove('hidden');
   overlay.innerHTML = `
@@ -448,30 +504,51 @@ async function showGoalModal(el, goalId) {
       </div>
       <label class="form-label">Goal</label>
       <input class="input" id="goal-title" placeholder="e.g. Dead hangs" value="${esc(existing?.title || '')}">
-      <div style="display:flex;gap:10px">
+      <div id="goal-count-fields" style="display:${wasChecklist ? 'none' : 'flex'};gap:10px">
         <div style="flex:1"><label class="form-label">Daily target</label><input type="number" class="input" id="goal-target" inputmode="numeric" min="1" value="${existing?.target || 1}"></div>
         <div style="flex:1"><label class="form-label">Unit <span class="form-hint">optional</span></label><input class="input" id="goal-unit" placeholder="hangs, min, sets" value="${esc(existing?.unit || '')}"></div>
       </div>
-      <p class="settings-hint" style="margin-top:10px">Target 1 = a simple daily habit (tap to check off). Higher targets show a counter.</p>
+      <label class="form-label" style="margin-top:10px">Checklist <span class="form-hint">optional</span></label>
+      <textarea class="input goal-items-input" id="goal-items" rows="${wasChecklist ? 10 : 3}" placeholder="One item per line, e.g.&#10;Radial nerve glides, 3×10">${esc(wasChecklist ? checklistText(existing.items) : '')}</textarea>
+      <p class="settings-hint" style="margin-top:10px">With a checklist, the day counts as done when every item is ticked. Put details after a comma, and end a line with a colon to start a group. Without one, target 1 is a simple daily habit and higher targets show a counter.</p>
       <button class="btn btn-primary btn-full" id="goal-save" style="margin-top:14px">${existing ? 'Save' : 'Add Goal'}</button>
       ${existing ? `<button class="btn btn-ghost btn-full" id="goal-delete" style="margin-top:8px;color:var(--danger)">${icon('trash', 16)} Delete Goal</button>` : ''}
     </div>
   `;
   const close = () => { overlay.classList.add('hidden'); overlay.innerHTML = ''; };
+  const itemsInput = overlay.querySelector('#goal-items');
+  itemsInput.addEventListener('input', () => {
+    overlay.querySelector('#goal-count-fields').style.display = itemsInput.value.trim() ? 'none' : 'flex';
+  });
   overlay.querySelector('#goal-dismiss').addEventListener('click', close);
   overlay.querySelector('#goal-save').addEventListener('click', async () => {
     const title = overlay.querySelector('#goal-title').value.trim();
     if (!title) { toast('Give the goal a name.', { type: 'error' }); return; }
-    const target = Math.max(1, Number(overlay.querySelector('#goal-target').value) || 1);
-    const unit = overlay.querySelector('#goal-unit').value.trim();
+    const items = parseChecklist(itemsInput.value, wasChecklist ? existing.items : []);
+    const target = items.length || Math.max(1, Number(overlay.querySelector('#goal-target').value) || 1);
+    const unit = items.length ? '' : overlay.querySelector('#goal-unit').value.trim();
     const list = await getGoals();
+    const id = existing ? goalId : crypto.randomUUID();
     if (existing) {
       const g = list.find(x => x.id === goalId);
       Object.assign(g, { title, target, unit });
+      if (items.length) g.items = items; else delete g.items;
     } else {
-      list.push({ id: crypto.randomUUID(), title, target, unit });
+      list.push({ id, title, target, unit, ...(items.length ? { items, createdAt: localDateStr() } : {}) });
     }
     await saveGoals(list);
+    if (wasChecklist && items.length) {
+      // The list changed length: keep past full days full, then recount today from its ticks.
+      const oldTarget = existing.items.length;
+      if (oldTarget !== items.length) {
+        const log = await getGoalLog();
+        log[id] = rescaleChecklistLog(log[id] || {}, oldTarget, items.length);
+        await setSetting('goalLog', log);
+      }
+      const today = localDateStr();
+      const kept = (((await getGoalChecks())[id] || {})[today] || []).filter(x => items.some(it => it.id === x));
+      await setGoalChecked(id, today, kept);
+    }
     close();
     refreshGoals(el);
   });

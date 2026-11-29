@@ -235,6 +235,19 @@ export async function setGoalProgress(goalId, dateStr, count) {
   if (count > 0) g[dateStr] = count; else delete g[dateStr];
   return setSetting('goalLog', log);
 }
+// Checklist goals (a goal with `items`) also record WHICH items were ticked each day:
+// goalChecks: { [goalId]: { [date]: [itemId, ...] } }. The day's count in goalLog is kept
+// in step, so streaks and the Coach read a checklist like any other goal.
+export async function getGoalChecks() {
+  return (await getSetting('goalChecks')) || {};
+}
+export async function setGoalChecked(goalId, dateStr, itemIds) {
+  const all = await getGoalChecks();
+  const g = all[goalId] || (all[goalId] = {});
+  if (itemIds.length) g[dateStr] = itemIds; else delete g[dateStr];
+  await setSetting('goalChecks', all);
+  return setGoalProgress(goalId, dateStr, itemIds.length);
+}
 
 // ─── Pain / body map ──────────────────────────────────────────────────────────
 // Current pain level per body region, stored as a setting (backed up, no

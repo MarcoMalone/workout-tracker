@@ -1,10 +1,20 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.46';
+export const APP_VERSION = '1.7.47';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.47',
+    date: '2026-11-29',
+    items: [
+      'Daily PT checklist. A new “Daily PT” goal sits at the top of Daily Goals on the Log tab. Tap it to open the list and tick each exercise as you do it.',
+      'A day counts only when every item is ticked, and the streak counts full days. Days where you did some but not all are tallied as partial, so you can see if it is becoming a habit.',
+      'Tap “Edit list” to change the exercises: one per line, details after a comma, and a line ending in a colon starts a group.',
+      'Any goal can now be a checklist: add items when you create or edit it.',
+    ],
+  },
   {
     v: '1.7.46',
     date: '2026-11-29',

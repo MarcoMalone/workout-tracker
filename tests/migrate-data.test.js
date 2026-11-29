@@ -358,3 +358,29 @@ test('arm A (thrower) 1.7.43 copy: the two PT drills are taken back out once, re
   expect(await getExercise('ex-row-er-press')).toBeTruthy();
   expect(await getSetting('tplSync_armAThrowerDrillsOut_2026_11')).toBe(true);
 });
+
+test('daily PT goal: added once, first in the list, on a device with the Thrower template; in-app edits and deletes are kept', async () => {
+  await addTemplate({ id: 'tpl-arm-a-thrower', name: 'Arm A (Thrower)', bodyPartGroup: 'arms', exercises: [] });
+  await setSetting('goals', [{ id: 'g-old', title: 'Dead hangs', target: 3, unit: 'hangs' }]);
+  await migrateNewTemplates();
+  let goals = await getSetting('goals');
+  expect(goals.map(g => g.id)).toEqual(['goal-daily-pt', 'g-old']);
+  const pt = goals[0];
+  expect(pt.title).toBe('Daily PT');
+  expect(pt.items).toHaveLength(10);
+  expect(pt.target).toBe(10);
+  expect(new Set(pt.items.map(i => i.id)).size).toBe(10);
+  expect(pt.items.map(i => i.group)).toEqual([...Array(4).fill('Adductor rehab'), 'Arm nerve', ...Array(5).fill('T-spine and pecs')]);
+  expect(pt.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  // he deletes it in-app: it does not come back
+  await setSetting('goals', goals.filter(g => g.id !== 'goal-daily-pt'));
+  await migrateNewTemplates();
+  goals = await getSetting('goals');
+  expect(goals.map(g => g.id)).toEqual(['g-old']);
+});
+
+test('daily PT goal: not added on a device without the Thrower template', async () => {
+  await REWORK_DONE();
+  await migrateNewTemplates();
+  expect((await getSetting('goals')) || []).toEqual([]);
+});

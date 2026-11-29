@@ -1,4 +1,4 @@
-const CACHE = 'workout-v111';
+const CACHE = 'workout-v112';
 // Exercise reference photos: cached one by one as they are fetched, and kept across app
 // updates (not in PRECACHE, not wiped on activate). Must match PHOTO_CACHE in exercise-photos.js.
 const PHOTO_CACHE = 'workout-photos-v1';

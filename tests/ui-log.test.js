@@ -8,7 +8,7 @@ vi.mock('../app.js', () => ({ switchTab: () => {} }));
 
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { initDB, _resetForTest, addTemplate, addExercise, saveSession, addWalkLog, saveGoals } from '../db.js';
+import { initDB, _resetForTest, addTemplate, addExercise, saveSession, addWalkLog, saveGoals, getGoalLog, getGoalChecks, setGoalProgress } from '../db.js';
 import { renderLogTab, computeAsymmetry, groupExercises, roundSlots, _resetSessionForTest, parseDuration, filterExercises, computeRunPace, computeWalkDistance, formatMinSec, formatClock, blankSetsFor, prefillForNewSet, computeHomeStats, alternateStartSides, matchPrevSet } from '../ui-log.js';
 
 test('parseDuration: whole minutes, mm:ss, and blank/invalid', () => {
@@ -276,6 +276,57 @@ test('daily goals render on the Log home and increment on tap', async () => {
   container.querySelector('.goal-inc').click();
   await waitFor(() => container.querySelector('.goal-sub')?.textContent.includes('1/3'));
   expect(container.querySelector('.goal-sub').textContent).toContain('1/3');
+});
+
+test('checklist goal: ticking items counts toward the day, and only a full list marks it done', async () => {
+  await saveGoals([{ id: 'pt', title: 'Daily PT', target: 2, items: [
+    { id: 'i1', title: 'Radial nerve glides', detail: '3×10', group: 'Arm nerve' },
+    { id: 'i2', title: 'Thread the needle', detail: '', group: 'T-spine' },
+  ] }]);
+  await renderLogTab(container);
+  await waitFor(() => container.querySelector('.goal-checklist'));
+  expect(container.querySelector('.goal-sub').textContent).toContain('0/2');
+  expect([...container.querySelectorAll('.goal-cl-group')].map(e => e.textContent)).toEqual(['Arm nerve', 'T-spine']);
+  expect(container.querySelector('.goal-cl-detail').textContent).toBe('3×10');
+
+  container.querySelector('.goal-cl-item[data-item="i1"]').click();
+  await waitFor(() => container.querySelector('.goal-sub')?.textContent.includes('1/2'));
+  expect(container.querySelector('.goal-checklist').classList.contains('goal-done')).toBe(false);
+  expect(container.querySelector('.goal-cl-item[data-item="i1"]').getAttribute('aria-checked')).toBe('true');
+
+  container.querySelector('.goal-cl-item[data-item="i2"]').click();
+  await waitFor(() => container.querySelector('.goal-checklist.goal-done'));
+  expect(container.querySelector('.goal-sub').textContent).toContain('2/2');
+  const today = Object.keys((await getGoalLog()).pt)[0];
+  expect((await getGoalLog()).pt[today]).toBe(2);
+  expect((await getGoalChecks()).pt[today].sort()).toEqual(['i1', 'i2']);
+
+  // un-tick one: back to partial, and the list stays open
+  container.querySelector('.goal-cl-item[data-item="i2"]').click();
+  await waitFor(() => container.querySelector('.goal-sub')?.textContent.includes('1/2'));
+  expect(container.querySelector('.goal-checklist').classList.contains('goal-done')).toBe(false);
+  expect(container.querySelector('.goal-cl-body')).toBeTruthy();
+});
+
+test('checklist goal: adding an item in the editor keeps past full days full', async () => {
+  await saveGoals([{ id: 'pt', title: 'Daily PT', target: 2, items: [
+    { id: 'i1', title: 'One', detail: '', group: '' }, { id: 'i2', title: 'Two', detail: '', group: '' },
+  ] }]);
+  await setGoalProgress('pt', '2026-01-01', 2);
+  await setGoalProgress('pt', '2026-01-02', 1);
+  const overlay = document.createElement('div'); overlay.id = 'modal-overlay'; overlay.className = 'hidden'; document.body.appendChild(overlay);
+  await renderLogTab(container);
+  await waitFor(() => container.querySelector('.goal-cl-edit'));
+  container.querySelector('.goal-cl-edit').click();
+  await waitFor(() => overlay.querySelector('#goal-items'));
+  expect(overlay.querySelector('#goal-items').value).toBe('One\nTwo');
+  overlay.querySelector('#goal-items').value = 'One\nTwo\nThree, 2×30 sec';
+  overlay.querySelector('#goal-save').click();
+  await waitFor(() => container.querySelector('.goal-sub')?.textContent.includes('0/3'));
+  const log = (await getGoalLog()).pt;
+  expect(log['2026-01-01']).toBe(3);
+  expect(log['2026-01-02']).toBe(1);
+  overlay.remove();
 });
 
 // ── #2 auto-prefill from last session ─────────────────────────────────────────

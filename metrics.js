@@ -293,6 +293,69 @@ export function goalStreak(logForGoal = {}, target = 1, today = new Date()) {
   return streak;
 }
 
+// Full / partial / missed day counts for a checklist goal over the last `days` days.
+// Today only counts once it is full (an unfinished today is not a partial day yet), and
+// days before the goal existed (`since`, YYYY-MM-DD) are not counted as missed.
+export function checklistHistory(logForGoal = {}, target = 1, { days = 30, today = new Date(), since = null } = {}) {
+  const out = { full: 0, partial: 0, missed: 0 };
+  const cur = new Date(today);
+  for (let i = 0; i < days; i++, cur.setDate(cur.getDate() - 1)) {
+    const key = dayKey(cur);
+    if (since && key < since) break;
+    const n = logForGoal[key] || 0;
+    if (n >= target) out.full++;
+    else if (i === 0) continue;
+    else if (n > 0) out.partial++;
+    else out.missed++;
+  }
+  return out;
+}
+
+// When a checklist's item count changes, keep past days meaning what they meant: a day
+// that was full stays full, a partial day stays partial. Returns a new log object.
+export function rescaleChecklistLog(logForGoal = {}, oldTarget, newTarget) {
+  if (!oldTarget || oldTarget === newTarget) return { ...logForGoal };
+  const out = {};
+  for (const [date, n] of Object.entries(logForGoal)) {
+    if (n >= oldTarget) out[date] = newTarget;
+    else if (newTarget > 1 && n > 0) out[date] = Math.min(n, newTarget - 1);
+  }
+  return out;
+}
+
+// Checklist text <-> items. One item per line as "Name, detail"; a line ending in a
+// colon starts a group. Items keep their id when the name is unchanged, so today's
+// ticks survive an edit.
+export function parseChecklist(text, prevItems = [], makeId = () => crypto.randomUUID()) {
+  const byTitle = new Map(prevItems.map(it => [it.title.toLowerCase(), it.id]));
+  const used = new Set();
+  const items = [];
+  let group = '';
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.endsWith(':')) { group = line.slice(0, -1).trim(); continue; }
+    const cut = line.indexOf(',');
+    const title = (cut === -1 ? line : line.slice(0, cut)).trim();
+    const detail = cut === -1 ? '' : line.slice(cut + 1).trim();
+    if (!title) continue;
+    let id = byTitle.get(title.toLowerCase());
+    if (!id || used.has(id)) id = makeId();
+    used.add(id);
+    items.push({ id, title, detail, group });
+  }
+  return items;
+}
+export function checklistText(items = []) {
+  const lines = [];
+  let group = null;
+  for (const it of items) {
+    if ((it.group || '') !== (group ?? '')) { group = it.group || ''; if (group) lines.push(`${group}:`); }
+    lines.push(it.detail ? `${it.title}, ${it.detail}` : it.title);
+  }
+  return lines.join('\n');
+}
+
 export function calcE1RM(weight, reps) {
   if (!weight || !reps || reps > 20) return null;
   if (reps === 1) return weight;

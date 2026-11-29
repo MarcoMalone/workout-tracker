@@ -349,6 +349,38 @@ export async function migrateNewTemplates() {
   await ensureArmAThrowerOptionalFlags();
   await ensureArmAThrowerMobility();
   await ensureArmAThrowerDrillsOut();
+  await ensureDailyPtGoal();
+}
+
+// One-time (1.7.47): Marco's daily PT as ONE checklist goal on the Log home. A day counts
+// only when every item is ticked. Only on his device (marked by the Thrower template), and
+// only if the goal is not already there; he edits the list in-app afterwards (Edit list).
+const DAILY_PT_GOAL_KEY = 'goalSync_dailyPt_2026_11';
+export const DAILY_PT_ITEMS = [
+  ['Adductor rehab', 'Seated hip rotations', '2×12'],
+  ['Adductor rehab', 'Copenhagens with active adduction', '3×10'],
+  ['Adductor rehab', 'Kneeling hip adductor stretch', '2×30 sec'],
+  ['Adductor rehab', 'Thomas hip flexor stretch', '2×30 sec'],
+  ['Arm nerve', 'Radial nerve glides', '3×10'],
+  ['T-spine and pecs', 'Floor pec flys', '3 lb dumbbells'],
+  ['T-spine and pecs', 'Floor opposite-arm reaches', '3 lb dumbbells'],
+  ['T-spine and pecs', 'Floor snow angels', '3 lb dumbbells'],
+  ['T-spine and pecs', 'Banded thread the needle', ''],
+  ['T-spine and pecs', 'Band row to external rotation to press', '3×10 each arm'],
+];
+async function ensureDailyPtGoal() {
+  if (await getSetting(DAILY_PT_GOAL_KEY)) return;
+  if (await getTemplate('tpl-arm-a-thrower')) {
+    const goals = (await getSetting('goals')) || [];
+    if (!goals.some(g => g.id === 'goal-daily-pt')) {
+      const d = new Date();
+      const createdAt = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const items = DAILY_PT_ITEMS.map(([group, title, detail], i) => ({ id: `pt-${i + 1}`, title, detail, group }));
+      goals.unshift({ id: 'goal-daily-pt', title: 'Daily PT', target: items.length, unit: '', items, createdAt });
+      await setSetting('goals', goals);
+    }
+  }
+  await setSetting(DAILY_PT_GOAL_KEY, true);
 }
 
 // One-time: Marco wanted Hammer Curls and Reverse Cable Flys kept in Arm A (Thrower) as
