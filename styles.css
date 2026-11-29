@@ -704,3 +704,6 @@ body.light #bottom-nav { background: var(--surface); border-top: 1px solid var(-
 body.light #bottom-nav::before { opacity: 0.4; }
 body.light .cardio-run { background: var(--text); color: var(--surface); }
 body.light .log-streak { color: #0b0c0e; }
+
+/* Progress: Running Efficiency now sits directly above Lifts to Watch */
+#run-efficiency:not(:empty) { margin-bottom: 12px; }

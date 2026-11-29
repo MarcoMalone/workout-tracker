@@ -58,8 +58,6 @@ export async function renderProgressTab(el) {
       </div>
       <div id="layer-a-heatmap"></div>
       <div id="progress-summary"></div>
-      <div id="asym-board"></div>
-      <div id="run-efficiency"></div>
       <div class="seg-control" id="body-part-seg">
         <button class="seg-btn active" data-part="arms">Arms</button>
         <button class="seg-btn" data-part="legs">Legs</button>
@@ -69,6 +67,11 @@ export async function renderProgressTab(el) {
         <button class="seg-btn" data-part="run">Run</button>
       </div>
       <div id="charts-container"></div>
+      <div id="run-efficiency"></div>
+      <div id="lifts-watch"></div>
+      <div id="pr-slot"></div>
+      <div id="charts-tail"></div>
+      <div id="asym-board"></div>
     </div>
   `;
   el.appendChild(root);
@@ -80,9 +83,9 @@ export async function renderProgressTab(el) {
     root.querySelector('#progress-summary'),
     computeACWR(allSessions, runs, walks),
     computeWeeklyVolume(allSessions, exGroupById),
-    computeStalls(allSessions, exNameById),
     computeWeeklyCardio(runs, walks)
   );
+  renderLiftsToWatch(root.querySelector('#lifts-watch'), computeStalls(allSessions, exNameById));
   renderAsymBoard(root.querySelector('#asym-board'), asymmetryBoard(allSessions, exercises));
   renderRunEfficiency(root.querySelector('#run-efficiency'), runEfficiencySeries(runs));
 
@@ -103,7 +106,10 @@ export async function renderProgressTab(el) {
 
   let currentPart = 'arms';
   const container = root.querySelector('#charts-container');
-  await renderBodyPart(container, currentPart, allSessions, runs, walks);
+  // Sections that belong to the selected body part but sit lower on the page
+  // (below Running Efficiency / Lifts to Watch), so they get their own slots.
+  const slots = { pr: root.querySelector('#pr-slot'), tail: root.querySelector('#charts-tail') };
+  await renderBodyPart(container, currentPart, allSessions, runs, walks, slots);
 
   root.querySelector('#body-part-seg').addEventListener('click', async e => {
     if (!e.target.classList.contains('seg-btn')) return;
@@ -113,7 +119,7 @@ export async function renderProgressTab(el) {
     activeCharts.forEach(c => c.destroy());
     activeCharts.length = 0;
     container.innerHTML = '';
-    await renderBodyPart(container, currentPart, allSessions, runs, walks);
+    await renderBodyPart(container, currentPart, allSessions, runs, walks, slots);
   });
 
   _cacheRoot = root;
@@ -272,7 +278,7 @@ function computeStalls(sessions, exNameById) {
 }
 
 // ACWR training-load gauge + weekly sets-per-group volume board + stall watch.
-function renderProgressSummary(container, acwr, volume, stalls = [], cardio = null) {
+function renderProgressSummary(container, acwr, volume, cardio = null) {
   if (!container) return;
   let acwrBody;
   if (!acwr.hasBaseline) {
@@ -341,14 +347,21 @@ function renderProgressSummary(container, acwr, volume, stalls = [], cardio = nu
       <div class="sum-head"><b>This Week's Volume</b><div class="sum-right"><span>${termSpan('hard sets', 'volume')} · target ${LOW}–${HIGH}</span></div></div>
       ${volRows}
       ${cardioLine ? `<div class="vol-cardio-label">Cardio</div>${cardioLine}` : ''}
-    </div>
-    ${stalls.length ? `
+    </div>`;
+
+  wireInfo(container);
+}
+
+// Stall watch: lifts with no recent PR. Sits just above Personal Records.
+function renderLiftsToWatch(container, stalls = []) {
+  if (!container) return;
+  if (!stalls.length) { container.innerHTML = ''; return; }
+  container.innerHTML = `
     <div class="card summary-card">
       <div class="sum-head"><b>Lifts to Watch</b><div class="sum-right"><span>no recent PR</span>${infoBtnHTML('stall')}</div></div>
       ${stalls.map(s => `<div class="stall-row"><span class="stall-name">${esc(s.name)}</span><span class="stall-meta">${s.sinceBest} sessions since PR</span></div>`).join('')}
       <p class="stall-tip">Plateaued lifts often respond to a lighter ${termSpan('deload', 'deload')} week or swapping in a variation.</p>
-    </div>` : ''}`;
-
+    </div>`;
   wireInfo(container);
 }
 
@@ -487,7 +500,11 @@ function renderMultiHeatmap(container, cells, colorMap, captionHTML) {
   container.appendChild(heatmap);
 }
 
-function renderBodyPart(container, part, allSessions, runs, walks) {
+function renderBodyPart(container, part, allSessions, runs, walks, slots = {}) {
+  const prSlot = slots.pr || container;
+  const tailSlot = slots.tail || container;
+  if (slots.pr) slots.pr.innerHTML = '';
+  if (slots.tail) slots.tail.innerHTML = '';
   // Dedup imported sessions the same way the history tab does — prevents doubled sets
   const seen = new Set();
   const dedupedSessions = allSessions.filter(item => {
@@ -611,7 +628,7 @@ function renderBodyPart(container, part, allSessions, runs, walks) {
 
   if (exWithData.length > 0) {
     buildCarousel(container, exWithData);
-    buildPRBoard(container, exWithData);
+    buildPRBoard(prSlot, exWithData);
   }
 
   // Cardio summary on legs tab (full detail now lives in Walk/Run tabs)
@@ -619,7 +636,7 @@ function renderBodyPart(container, part, allSessions, runs, walks) {
     if (runs.length >= 2) {
       const runSection = document.createElement('div');
       runSection.innerHTML = '<p class="section-title">Runs</p><div class="chart-wrap"><canvas id="run-chart"></canvas></div>';
-      container.appendChild(runSection);
+      tailSlot.appendChild(runSection);
       const sortedRuns = runs.slice().reverse();
       activeCharts.push(new Chart(runSection.querySelector('#run-chart'), {
         type: 'line',
@@ -630,7 +647,7 @@ function renderBodyPart(container, part, allSessions, runs, walks) {
     if (walks.length >= 2) {
       const walkSection = document.createElement('div');
       walkSection.innerHTML = '<p class="section-title">Treadmill Walks</p><div class="chart-wrap"><canvas id="walk-chart"></canvas></div>';
-      container.appendChild(walkSection);
+      tailSlot.appendChild(walkSection);
       const sortedWalks = walks.slice().reverse();
       activeCharts.push(new Chart(walkSection.querySelector('#walk-chart'), {
         type: 'line',
