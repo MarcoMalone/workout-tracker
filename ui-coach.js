@@ -1,5 +1,5 @@
-import { getSessionsByBodyPart, getAllSessions, getRunLogs, getWalkLogs, getSetting, getReadiness, getGoals, saveGoals, getGoalLog, getPainLog, setPain, getExercises, addExercise, addTemplate, getTemplates } from './db.js';
-import { buildPreWorkoutContext, buildPostWorkoutContext, callClaude, buildExportSummary, buildSessionSummary, buildGoalSuggestions, buildPrescribedWorkout, buildTemplateFromPrescription } from './claude-api.js';
+import { getAllSessions, getRunLogs, getWalkLogs, getSetting, getReadiness, getGoals, saveGoals, getGoalLog, getPainLog, setPain, getExercises, addExercise, addTemplate, getTemplates } from './db.js';
+import { buildPreWorkoutContext, buildPostWorkoutContext, callClaude, buildExportSummary, buildSessionSummary, buildGoalSuggestions, buildPrescribedWorkout, buildTemplateFromPrescription, buildCheckinBuildRequest } from './claude-api.js';
 import { readinessScore, computeACWR, painSummary } from './metrics.js';
 import { icon } from './icons.js';
 import { toast, confirmSheet } from './ui-feedback.js';
@@ -19,12 +19,32 @@ function readinessNoteFor(entry) {
   return note;
 }
 
-function goalsNoteFor(goals, log, today) {
+// The last few sessions across every body part, newest first, so a check-in
+// sees the whole picture instead of one area.
+export function recentAcrossParts(sessions, n = 6) {
+  return (sessions || []).slice(0, n);
+}
+
+export function goalsNoteFor(goals, log, today) {
   const active = (goals || []).filter(g => g.title);
   if (!active.length) return '';
   const lines = active.map(g => {
-    const c = (log[g.id] || {})[today] || 0;
-    return `- ${g.title}: ${c}/${g.target || 1}${g.unit ? ` ${g.unit}` : ''} today`;
+    const byDay = log[g.id] || {};
+    const target = g.target || 1;
+    const c = byDay[today] || 0;
+    let line = `- ${g.title}: ${c}/${target}${g.unit ? ` ${g.unit}` : ''} today`;
+    if (Array.isArray(g.items) && g.items.length) {
+      // Checklist goals (Daily PT): show the past week so missed days are visible.
+      const d = new Date(`${today}T12:00:00`);
+      const week = [];
+      for (let i = 1; i <= 7; i++) {
+        const day = new Date(d); day.setDate(d.getDate() - i);
+        const n = byDay[localDateStr(day)] || 0;
+        week.push(n >= target ? 'full' : n > 0 ? 'partial' : 'missed');
+      }
+      line += `; past 7 days (yesterday first): ${week.join(', ')}`;
+    }
+    return line;
   });
   return `Daily goals (help me stay on track / suggest adjustments):\n${lines.join('\n')}`;
 }
@@ -59,24 +79,15 @@ export async function renderCoachTab(el) {
         <div id="body-map"></div>
       </div>
       <div class="coach-section card" id="pre-section">
-        <h2 class="coach-section-title">Ask the Coach</h2>
-        <p class="coach-hint">Anytime — how you're feeling, whether to train today, how to progress a lift, or what to watch. Pick the area so it pulls the right recent sessions.</p>
-        <div class="coach-body-picker">
-          <select class="input" id="body-part-select">
-            <option value="arms">Arms</option>
-            <option value="legs">Legs</option>
-            <option value="core">Core</option>
-          </select>
-        </div>
-        <textarea class="input coach-input" id="pre-note" rows="3" placeholder="e.g. shoulder's a little tight, slept 6 hrs — should I still do arms? / how do I get my bench moving again?" ${!apiKey ? 'disabled' : ''}></textarea>
+        <h2 class="coach-section-title">Check In with the Coach</h2>
+        <p class="coach-hint">Tell it everything: how you feel, how you slept, how much time you have, what you want to hit. It reads all your recent sessions, readiness, pain and Daily PT, answers, and can build the workout it recommends — arms, legs and core mixed if that fits.</p>
+        <textarea class="input coach-input" id="pre-note" rows="5" placeholder="e.g. just getting over 4 days sick, still a bit of mucus but slept well. It’s late, I have about 40 min. Legs matter most, a little arms is fine, and I’ve missed PT for 3 days." ${!apiKey ? 'disabled' : ''}></textarea>
         <button class="btn btn-primary btn-full" id="pre-ask-btn" ${!apiKey ? 'disabled' : ''}>Ask Coach</button>
         <div class="coach-response hidden" id="pre-response"></div>
-      </div>
-      <div class="coach-section card" id="build-section">
-        <h2 class="coach-section-title">Build Me a Workout</h2>
-        <p class="coach-hint">Describe what you want — the coach designs it from your exercises (adding new ones if needed) and starts it for you. It can see your saved workouts, so you can say "combine Legs A and Legs B" or "like Arm A but 30 min."</p>
-        <textarea class="input coach-input" id="build-input" rows="2" placeholder="e.g. combine Legs A and Legs B into one day, drop the duplicate hip work" ${!apiKey ? 'disabled' : ''}></textarea>
-        <button class="btn btn-primary btn-full" id="build-btn" ${!apiKey ? 'disabled' : ''}>Build workout</button>
+        <div class="coach-checkin-actions hidden" id="checkin-actions">
+          <button class="btn btn-primary btn-full" id="build-btn" style="margin-top:10px">Build this workout</button>
+          <button class="btn btn-ghost btn-full" id="use-saved-btn" style="margin-top:8px">Use a saved workout instead</button>
+        </div>
         <div class="coach-response hidden" id="build-preview"></div>
       </div>
       <div class="coach-section card" id="post-section">
@@ -105,41 +116,43 @@ export async function renderCoachTab(el) {
 
   if (!apiKey) return;
 
+  let lastCheckin = null; // { note, advice, statusNote } from the latest answer
+
   el.querySelector('#pre-ask-btn').addEventListener('click', async () => {
-    const part = el.querySelector('#body-part-select').value;
     const note = el.querySelector('#pre-note').value.trim();
-    if (!note) { toast('Describe how you are feeling first.', { type: 'error' }); return; }
-    await runCoach(el, '#pre-ask-btn', '#pre-response', async () => {
+    if (!note) { toast('Tell the coach how you’re doing first.', { type: 'error' }); return; }
+    const actions = el.querySelector('#checkin-actions');
+    const preview = el.querySelector('#build-preview');
+    actions.classList.add('hidden');
+    preview.classList.add('hidden');
+    preview.innerHTML = '';
+    lastCheckin = null;
+    let statusNote = '';
+    const advice = await runCoach(el, '#pre-ask-btn', '#pre-response', async () => {
       const today = localDateStr();
-      const [recent, health, readiness, goals, goalLog, painLog, allSessions, runs, walks] = await Promise.all([
-        getSessionsByBodyPart(part, 4), getSetting('healthContext'), getReadiness(today), getGoals(), getGoalLog(), getPainLog(),
+      const [health, readiness, goals, goalLog, painLog, allSessions, runs, walks] = await Promise.all([
+        getSetting('healthContext'), getReadiness(today), getGoals(), getGoalLog(), getPainLog(),
         getAllSessions(200), getRunLogs(50), getWalkLogs(50)
       ]);
       const acwr = computeACWR(allSessions, runs, walks);
       const acwrNote = acwr.hasBaseline ? `Training load (ACWR): ${acwr.ratio.toFixed(2)} — ${acwr.zone} (0.8-1.3 is the safe zone).` : '';
-      const statusNote = [readinessNoteFor(readiness), acwrNote, painSummary(painLog), goalsNoteFor(goals, goalLog, today)].filter(Boolean).join('\n\n');
-      return buildPreWorkoutContext(recent, note, health, statusNote, runs.slice(0, 6));
-    }, apiKey);
-    const resp = el.querySelector('#pre-response');
-    if (!resp.classList.contains('hidden') && !resp.textContent.startsWith('Error:')) {
-      el.querySelector('#coach-start-btn')?.remove();
-      const startBtn = document.createElement('button');
-      startBtn.id = 'coach-start-btn';
-      startBtn.className = 'btn btn-secondary btn-full';
-      startBtn.style.marginTop = '10px';
-      const label = part.charAt(0).toUpperCase() + part.slice(1);
-      startBtn.textContent = `→ Start ${label} Workout`;
-      startBtn.addEventListener('click', () => {
-        setPendingCoachNote(note, part);
-        switchTab('log');
-      });
-      resp.after(startBtn);
+      statusNote = [readinessNoteFor(readiness), acwrNote, painSummary(painLog), goalsNoteFor(goals, goalLog, today)].filter(Boolean).join('\n\n');
+      return buildPreWorkoutContext(recentAcrossParts(allSessions), note, health, statusNote, runs.slice(0, 6));
+    }, apiKey, 700); // room for the advice plus a session outline
+    if (advice) {
+      lastCheckin = { note, advice, statusNote };
+      actions.classList.remove('hidden');
     }
   });
 
+  el.querySelector('#use-saved-btn').addEventListener('click', () => {
+    if (!lastCheckin) return;
+    setPendingCoachNote(lastCheckin.note, 'your workout');
+    switchTab('log');
+  });
+
   el.querySelector('#build-btn').addEventListener('click', async () => {
-    const request = el.querySelector('#build-input').value.trim();
-    if (!request) { toast('Describe the workout you want first.', { type: 'error' }); return; }
+    if (!lastCheckin) return;
     if (!(await ensureCoachConsent())) return;
     const btn = el.querySelector('#build-btn');
     const preview = el.querySelector('#build-preview');
@@ -149,21 +162,20 @@ export async function renderCoachTab(el) {
     preview.innerHTML = '';
     try {
       const [exercises, health, painLog, templates] = await Promise.all([getExercises(), getSetting('healthContext'), getPainLog(), getTemplates()]);
+      const request = buildCheckinBuildRequest(lastCheckin.note, lastCheckin.advice, lastCheckin.statusNote);
       const pres = await buildPrescribedWorkout(request, exercises, health, painSummary(painLog), apiKey, templates);
       if (!pres) {
-        // Reply came back but couldn't be read as a workout — usually a very large
-        // request (truncated JSON). Point at the real fix, not a generic retry.
-        toast('The coach\'s plan didn\'t come back readable — usually the request was too big. Try trimming it: fewer exercises, and skip warm-up/ramp detail (the app adds those sets).', { type: 'error', duration: 6000 });
+        toast('The coach’s plan didn’t come back readable. Tap Build again, or ask for a shorter workout.', { type: 'error', duration: 6000 });
         return;
       }
       const built = buildTemplateFromPrescription(pres, exercises);
-      if (!built) { toast('The plan didn\'t map to any exercises. Try naming the movements more simply.', { type: 'error', duration: 5000 }); return; }
+      if (!built) { toast('The plan didn’t map to any exercises. Try asking again with the movements named simply.', { type: 'error', duration: 5000 }); return; }
       renderBuildPreview(preview, built, exercises);
     } catch (err) {
       toast(`Error: ${err.message}`, { type: 'error' });
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Build workout';
+      btn.textContent = 'Build this workout';
     }
   });
 
@@ -266,7 +278,7 @@ function renderBuildPreview(container, built, existingDefs) {
   });
 }
 
-async function runCoach(el, btnSel, respSel, contextFn, apiKey) {
+async function runCoach(el, btnSel, respSel, contextFn, apiKey, maxTokens = 400) {
   // The coach is the only place data leaves the device — gate on consent.
   if (!(await ensureCoachConsent())) return;
   const btn = el.querySelector(btnSel);
@@ -277,7 +289,7 @@ async function runCoach(el, btnSel, respSel, contextFn, apiKey) {
   resp.innerHTML = '';
   try {
     const { system, userMessage } = await contextFn();
-    const text = await callClaude(system, userMessage, apiKey);
+    const text = await callClaude(system, userMessage, apiKey, maxTokens);
     const textEl = document.createElement('p');
     textEl.style.cssText = 'margin:0;white-space:pre-wrap';
     textEl.textContent = text;
@@ -292,9 +304,11 @@ async function runCoach(el, btnSel, respSel, contextFn, apiKey) {
     resp.appendChild(textEl);
     resp.appendChild(copyBtn);
     resp.classList.remove('hidden');
+    return text;
   } catch (err) {
     resp.textContent = `Error: ${err.message}`;
     resp.classList.remove('hidden');
+    return null;
   } finally {
     btn.disabled = false;
     btn.textContent = btn.id === 'pre-ask-btn' ? 'Ask Coach' : 'Get Debrief';

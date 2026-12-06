@@ -1,10 +1,19 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.47';
+export const APP_VERSION = '1.7.48';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.48',
+    date: '2026-12-06',
+    items: [
+      'Coach: one check-in box instead of the Arms / Legs / Core picker. Tell it everything (sleep, being sick, how late it is, how much time you have, what you want) and it reads all your recent sessions, not just one area.',
+      'After it answers, tap “Build this workout” and it builds what it recommended, mixing arms, legs and core when that fits. Or tap “Use a saved workout instead”.',
+      'The coach now sees your Daily PT for the past week, so it knows about missed days.',
+    ],
+  },
   {
     v: '1.7.47',
     date: '2026-11-29',

@@ -48,12 +48,18 @@ export function buildRunSummary(run) {
   return `${run.date} — Run: ${parts.join(', ')}${fade ? `; ${fade}` : ''}`;
 }
 
+// The check-in is free text: the athlete tells the whole story (sleep, illness,
+// time of day, what they want) and the coach decides what fits today. It is not
+// tied to one body part, so mixed sessions are normal.
+const CHECKIN_GUIDE = `This is a daily check-in. The athlete describes how they feel, how they slept, what is going on and what they want. Recent sessions across ALL body areas are included. Recommend what fits today: a full session, a short one, a mix of arms, legs and core, just their PT, or rest. Do not default to a single body part; mix areas whenever that serves them. If they should train, end with a short outline of the session (exercise names with sets x reps) so it can be built in one tap.`;
+
 export function buildPreWorkoutContext(recentSessions, userNote, healthContext, readinessNote = '', recentRuns = []) {
-  const system = healthContext ? `${SYSTEM_BASE}\n\n${healthContext}` : SYSTEM_BASE;
+  const base = `${SYSTEM_BASE}\n\n${CHECKIN_GUIDE}`;
+  const system = healthContext ? `${base}\n\n${healthContext}` : base;
   const sessionBlock = recentSessions.map(buildSessionSummary).join('\n\n');
   const runsBlock = recentRuns.length ? `\n\nRecent runs:\n${recentRuns.map(buildRunSummary).join('\n')}` : '';
   const readinessBlock = readinessNote ? `\n\n${readinessNote}` : '';
-  const userMessage = `Recent training sessions:\n\n${sessionBlock}${runsBlock}${readinessBlock}\n\n---\nPre-workout check-in: ${userNote}`;
+  const userMessage = `Recent training sessions (all body areas, newest first):\n\n${sessionBlock}${runsBlock}${readinessBlock}\n\n---\nCheck-in: ${userNote}`;
   return { system, userMessage };
 }
 
@@ -190,9 +196,9 @@ STRONGLY prefer exercises from the athlete's LIBRARY, using the exact id — reu
 The athlete may ask you to combine, modify, or base the workout on their SAVED WORKOUTS (listed in the request). When they do, use those templates as the basis: keep the movements they contain unless asked to change them, drop exact duplicates when merging two days, and still return the JSON shape below using LIBRARY ids for every movement you reuse.
 
 Return exactly this shape:
-{"name": string, "bodyPartGroup": "arms"|"legs"|"core", "exercises": [{"exerciseId": string|null, "name": string, "isTimed": boolean, "isUnilateral": boolean, "isBodyweight": boolean, "sets": number, "reps": number|null, "seconds": number|null, "weight": number|null, "supersetGroup": number|null}]}
+{"name": string, "bodyPartGroup": "arms"|"legs"|"core", "exercises": [{"exerciseId": string|null, "name": string, "bodyPartGroup": "arms"|"legs"|"core", "isTimed": boolean, "isUnilateral": boolean, "isBodyweight": boolean, "sets": number, "reps": number|null, "seconds": number|null, "weight": number|null, "supersetGroup": number|null}]}
 
-Rules: use reps for normal moves and seconds (with reps null) for timed holds. Always give "weight" in lbs — your best starting estimate for THIS athlete based on their logged history — for any loaded (non-bodyweight, non-timed) exercise; use null only for bodyweight or timed moves. For a UNILATERAL exercise, "sets" means sets PER SIDE (e.g. 3 = 3 per arm). To superset two exercises, give them the SAME supersetGroup number AND place them adjacent in the list. You may include lighter warm-up / ramp-up sets by giving an exercise extra sets at a lower weight. If the athlete gives a time limit, keep the total number of exercises and sets realistic for that limit. Keep the workout scoped to the request; prioritize injury prevention above all. Output ONLY the JSON object — no explanation before or after.${healthContext ? '\n\n' + healthContext : ''}`;
+A workout may MIX arms, legs and core: the top-level bodyPartGroup is the main area of the session, and each exercise carries its own bodyPartGroup. Rules: use reps for normal moves and seconds (with reps null) for timed holds. Always give "weight" in lbs — your best starting estimate for THIS athlete based on their logged history — for any loaded (non-bodyweight, non-timed) exercise; use null only for bodyweight or timed moves. For a UNILATERAL exercise, "sets" means sets PER SIDE (e.g. 3 = 3 per arm). To superset two exercises, give them the SAME supersetGroup number AND place them adjacent in the list. You may include lighter warm-up / ramp-up sets by giving an exercise extra sets at a lower weight. If the athlete gives a time limit, keep the total number of exercises and sets realistic for that limit. Keep the workout scoped to the request; prioritize injury prevention above all. Output ONLY the JSON object — no explanation before or after.${healthContext ? '\n\n' + healthContext : ''}`;
   const userMessage = `LIBRARY:\n${lib || '(empty — you will need to add new exercises)'}\n\n${saved ? saved + '\n\n' : ''}${painNote || 'No active pain flagged.'}\n\n---\nBuild me this workout: ${request}`;
   return { system, userMessage };
 }
@@ -223,9 +229,22 @@ export function parsePrescribedWorkout(text) {
 // newExercises, then the template. An exercise with an unknown id and no usable
 // name is dropped; if nothing resolves, returns null. supersetGroup numbers become
 // shared supersetIds. `newId` is injectable for deterministic tests.
+const GROUPS = ['arms', 'legs', 'core'];
+
+// Turn a check-in and the coach's answer into a request for the workout builder,
+// so "Build this workout" builds what the coach just recommended.
+export function buildCheckinBuildRequest(note, advice, statusNote = '') {
+  return [
+    `The athlete checked in: ${note}`,
+    statusNote ? `Their status today:\n${statusNote}` : '',
+    `The coach recommended:\n${advice}`,
+    'Build the workout the coach recommended, matching its outline and any time limit. Mix arms, legs and core if the recommendation does.',
+  ].filter(Boolean).join('\n\n');
+}
+
 export function buildTemplateFromPrescription(pres, existingDefs, newId = () => crypto.randomUUID()) {
   if (!pres || !Array.isArray(pres.exercises)) return null;
-  const group = ['arms', 'legs', 'core'].includes(pres.bodyPartGroup) ? pres.bodyPartGroup : 'arms';
+  const group = GROUPS.includes(pres.bodyPartGroup) ? pres.bodyPartGroup : 'arms';
   const byId = new Map((existingDefs || []).map(e => [e.id, e]));
   // Match on a normalized name so the coach reuses an existing exercise instead of
   // minting a near-duplicate ("Cable Row" → the existing "Seated Cable Rows"),
@@ -241,8 +260,9 @@ export function buildTemplateFromPrescription(pres, existingDefs, newId = () => 
     if (!def) {
       const name = (pe.name || '').trim();
       if (!name) continue; // unknown id, no name → can't resolve; drop it
+      const exGroup = GROUPS.includes(pe.bodyPartGroup) ? pe.bodyPartGroup : group;
       def = {
-        id: newId(), name, bodyPartGroup: group, equipment: '', machineId: null,
+        id: newId(), name, bodyPartGroup: exGroup, equipment: '', machineId: null,
         unit: pe.isBodyweight ? 'reps' : 'lbs',
         isTimed: !!pe.isTimed, isUnilateral: !!pe.isUnilateral, isBodyweight: !!pe.isBodyweight, notes: '',
       };
@@ -285,7 +305,7 @@ APP MAP:
 - Log tab: tap a template to start a workout; the gear on a template edits it. "Morning Check-In" card logs how you feel today (sleep/energy/soreness/mood -> a readiness score the Coach uses). "Daily Goals" section adds/tracks daily goals. "This Week" bars + streak. Quick "Log a Run"/"Log a Walk". During a workout: tap the check to complete a set (auto-starts a rest timer with -15s/+15s); "+ Add Exercise"; the X on an exercise removes it; edit date/time and jot session notes; "Finish" opens the post-workout checklist + rating.
 - History tab: every logged workout/run/walk. Tap one for detail; you can edit its DATE, CONTEXT TAG, the SESSION NOTES and each EXERCISE'S NOTE (they save automatically on blur), and delete it. Runs and walks also allow editing their notes from History detail.
 - Progress tab: 12-week heatmap; Training Load (ACWR) gauge and This Week volume board (each has a "?" explainer button); Lifts to Watch (stalled lifts); per-exercise strength charts + PR board; segmented control to switch body part.
-- Coach tab (needs an Anthropic API key set in Settings): Body Check-In (tap a body region to log pain 0-10); Ask the Coach (advice anytime, factoring readiness, training load, pain, goals); Build Me a Workout (describe a workout in plain language — e.g. "40-min arm day, easy on the shoulder, superset bench with push-ups" — and the coach designs it from your exercise library, adding new exercises if needed, then you preview it and tap "Start this workout"); Post-Workout Debrief; Goal Coach (suggests daily goals); export a training summary. This is how you get a custom workout without building a template by hand.
+- Coach tab (needs an Anthropic API key set in Settings): Body Check-In (tap a body region to log pain 0-10); Check In with the Coach (one free-text box: say how you feel, how you slept, how much time you have and what you want — e.g. "just over a cold, late night, 40 min, mostly legs and a little arms"; it reads all your recent sessions, readiness, pain and goals, answers, and then "Build this workout" designs it from your exercise library, adding new exercises if needed, mixing arms, legs and core if that fits; you preview it and tap "Start this workout"); Post-Workout Debrief; Goal Coach (suggests daily goals); export a training summary. This is how you get a custom workout without building a template by hand.
 - Settings tab: Anthropic API key; Coach Profile (a persistent note about you and your injuries injected into every Coach request -- the place to record an ONGOING injury like "avoiding arms, forearm strain"); edit Checklists, Exercise Library, Workout Templates; Theme; Data & Privacy (export/restore JSON backup, import from Google Sheets — your data stays on this device).`;
 
 export async function askHelp(question, apiKey) {
