@@ -403,14 +403,14 @@ async function renderExerciseLibrary(container, el) {
   const exercises = await getExercises();
   if (exercises.length === 0) { container.innerHTML = '<p style="color:var(--text-3);padding:12px">No exercises yet</p>'; return; }
   const shown = exLibExpanded ? exercises : exercises.slice(0, COLLAPSE_LIMIT);
-  const rowHtml = ex => `<div class="lib-row"><span>${esc(ex.name)}${ex.isUnilateral ? ' <span class="uni-tag">per side</span>' : ''}${ex.variationGroupId ? ` <span class="var-tag">variation${ex.variationBase ? ' · ' + esc(ex.variationBase) : ''}</span>` : ''} <span class="template-tag tag-${esc(ex.bodyPartGroup)}">${esc(ex.bodyPartGroup)}</span></span><div style="display:flex;gap:4px"><button class="btn btn-ghost lib-edit-btn" style="min-height:36px;font-size:13px" data-id="${esc(ex.id)}">Edit</button><button class="btn btn-ghost lib-del-btn" style="min-height:36px;font-size:13px;color:var(--danger)" data-id="${esc(ex.id)}">Del</button></div></div>`;
+  const rowHtml = ex => `<div class="lib-row"><span>${esc(ex.name)}${(ex.custom === true || !String(ex.id || '').startsWith('ex-')) ? ' <span class="custom-tag">custom</span>' : ''}${ex.isUnilateral ? ' <span class="uni-tag">per side</span>' : ''}${ex.variationGroupId ? ` <span class="var-tag">variation${ex.variationBase ? ' · ' + esc(ex.variationBase) : ''}</span>` : ''} <span class="template-tag tag-${esc(ex.bodyPartGroup)}">${esc(ex.bodyPartGroup)}</span></span><div style="display:flex;gap:4px"><button class="btn btn-ghost lib-edit-btn" style="min-height:36px;font-size:13px" data-id="${esc(ex.id)}">Edit</button><button class="btn btn-ghost lib-del-btn" style="min-height:36px;font-size:13px;color:var(--danger)" data-id="${esc(ex.id)}">Del</button></div></div>`;
   container.innerHTML = shown.map(rowHtml).join('')
     + (exercises.length > COLLAPSE_LIMIT ? `<button type="button" class="collapse-toggle" id="ex-lib-toggle">${exLibExpanded ? `Show fewer ${icon('chevronUp', 13)}` : `Show all ${exercises.length} ${icon('chevronDown', 13)}`}</button>` : '');
   container.querySelectorAll('.lib-edit-btn').forEach(btn => {
     btn.addEventListener('click', () => { const ex = exercises.find(e => e.id === btn.dataset.id); if (ex) showExerciseForm(el, ex); });
   });
   container.querySelectorAll('.lib-del-btn').forEach(btn => {
-    btn.addEventListener('click', async () => { if (await confirmSheet({ title: 'Delete exercise?', confirmLabel: 'Delete', danger: true })) { await deleteExercise(btn.dataset.id); await renderExerciseLibrary(container, el); } });
+    btn.addEventListener('click', async () => { if (await confirmSheet({ title: 'Delete exercise?', body: 'Workouts you already logged keep it. It disappears from your exercise list and search.', confirmLabel: 'Delete', danger: true })) { await deleteExercise(btn.dataset.id); await renderExerciseLibrary(container, el); } });
   });
   container.querySelector('#ex-lib-toggle')?.addEventListener('click', () => { exLibExpanded = !exLibExpanded; renderExerciseLibrary(container, el); });
 }

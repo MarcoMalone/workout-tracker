@@ -1,10 +1,22 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.48';
+export const APP_VERSION = '1.7.49';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.49',
+    date: '2026-12-10',
+    items: [
+      'Daily PT updated: the three floor drills are now one “Postural foam roll” item with its 3 parts, plus Pigeon stretch (legs) and Wrist pronation on table (arm). The row to external rotation to press wording is fixed.',
+      'Legs A: new Prone Banded Hip Internal Rotation, right after the hip abduction machine. Setup and cues are in its notes.',
+      'Arm B: Overhead Tricep Extension and Rope Pushdowns are now a pair. Each round logs both: extensions to failure, then straight into pushdowns.',
+      'Arm B: an optional forearm slot until you pick your spider-grip exercise. Choose claw-grip plate raise, fingertip roll curl or spiders on the card.',
+      'Mid-workout, tap “Log” at the top to see today’s log and PT without ending the workout. The Resume bar shows the workout and how long it has been going.',
+      'Add Exercise now has “Create new exercise”: name, body area, one side or both, weighted or bodyweight, reps or time. It saves to your list, marked custom.',
+    ],
+  },
   {
     v: '1.7.48',
     date: '2026-12-06',

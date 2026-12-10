@@ -727,3 +727,16 @@ body.light .log-streak { color: #0b0c0e; }
 
 /* Progress: Running Efficiency now sits directly above Lifts to Watch */
 #run-efficiency:not(:empty) { margin-bottom: 12px; }
+
+/* 12-10: create a custom exercise mid-workout; custom tag; in-progress card on the Log home */
+.cx-label { display: block; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); margin: 12px 0 6px; }
+.cx-seg { margin-bottom: 4px; }
+.cx-seg .seg-btn { flex: 1 1 auto; }
+.cx-warn { margin: 8px 0 0; font-size: 13px; color: var(--danger); }
+.link-btn { background: none; border: none; padding: 0; color: var(--accent); font-weight: 800; text-decoration: underline; cursor: pointer; font-size: inherit; }
+.custom-tag { display: inline-block; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); border: 1px solid var(--accent); border-radius: 6px; padding: 1px 5px; vertical-align: middle; }
+.inprog-card { margin: 20px 0 12px; padding: 14px 16px; border: 1px solid var(--accent); }
+.inprog-list { margin: 0; padding-left: 18px; font-size: 14px; }
+.inprog-list li { margin: 2px 0; }
+.inprog-sets { color: var(--text-3); font-size: 12px; margin-left: 4px; }
+.inprog-empty { margin: 0; font-size: 13px; color: var(--text-3); }

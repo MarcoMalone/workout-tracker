@@ -1,5 +1,5 @@
 import { initDB, seedIfEmpty } from './db.js';
-import { renderLogTab } from './ui-log.js';
+import { renderLogTab, isPeekingHome, resumeWorkout } from './ui-log.js';
 import { renderHistoryTab } from './ui-history.js';
 import { renderProgressTab } from './ui-progress.js';
 import { renderCoachTab } from './ui-coach.js';
@@ -35,13 +35,21 @@ function updateResumeBar(tabName) {
   if (!bar) return;
   let s = null;
   try { const raw = localStorage.getItem('activeSession'); s = raw ? JSON.parse(raw) : null; } catch (e) {}
-  if (s && tabName !== 'log') {
-    bar.textContent = `▸ Resume workout: ${s.templateName || 'in progress'}`;
+  clearInterval(resumeTick);
+  if (s && (tabName !== 'log' || isPeekingHome())) {
+    const paint = () => {
+      const mins = s.startedAt ? Math.max(0, Math.floor((Date.now() - s.startedAt) / 60000)) : null;
+      const el = mins == null ? '' : ` · ${mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins} min`}`;
+      bar.textContent = `▸ Resume workout: ${s.templateName || 'in progress'}${el}`;
+    };
+    paint();
+    resumeTick = setInterval(paint, 30000);
     bar.classList.remove('hidden');
   } else {
     bar.classList.add('hidden');
   }
 }
+let resumeTick = null;
 
 async function init() {
   const theme = localStorage.getItem('theme') || 'dark';
@@ -77,7 +85,7 @@ async function init() {
     });
   }
   document.querySelectorAll('.nav-tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
-  document.getElementById('resume-bar')?.addEventListener('click', () => switchTab('log'));
+  document.getElementById('resume-bar')?.addEventListener('click', () => { resumeWorkout(); switchTab('log'); });
   // Universal "tap the backdrop to close" for every sheet rendered into the shared
   // overlay (same as its ✕). confirmSheet manages its own backdrop + resolves the
   // promise, so we skip it here to avoid a dangling await.

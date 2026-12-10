@@ -260,16 +260,35 @@ export function sessionTimes(dateStr, startStr, endStr, fallbackStart, now = Dat
   return { startedAt, finishedAt };
 }
 
+// Mid-workout "peek" at the Log home: the workout stays active and saved, the home
+// (daily goals, PT checklist, what is done today) shows, and the Resume bar goes back.
+let _peekHome = false;
+export function isPeekingHome() { return _peekHome && activeSession !== null; }
+export function resumeWorkout() { _peekHome = false; }
+
+// Exercises in the active session with at least one completed set, for the home's
+// "In progress" card.
+export function completedInSession(session, defsById = {}) {
+  if (!session || !Array.isArray(session.exercises)) return [];
+  return session.exercises
+    .filter(ex => (ex.sets || []).some(st => st.done))
+    .map(ex => {
+      const done = (ex.sets || []).filter(st => st.done).length;
+      return { name: ex.exerciseName || defsById[ex.exerciseId]?.name || 'Exercise', done, total: (ex.sets || []).length };
+    });
+}
+
 export async function renderLogTab(el) {
   if (activeSession === null) {
     const saved = loadPersistedSession();
     if (saved) activeSession = saved; // resume an in-progress workout after a reload / tab switch
   }
-  if (activeSession !== null) {
+  if (activeSession === null) _peekHome = false;
+  if (activeSession !== null && !_peekHome) {
     renderActiveSession(el);
     return;
   }
-  releaseWakeLock(); // no active workout on the Log home → let the screen sleep
+  if (activeSession === null) releaseWakeLock(); // no active workout on the Log home → let the screen sleep
   const [templates, recent, runs, walks, todayReadiness, painLog] = await Promise.all([
     getTemplates(), getAllSessions(200), getRunLogs(60), getWalkLogs(60), getReadiness(localDateStr()), getPainLog()
   ]);
@@ -288,6 +307,15 @@ export async function renderLogTab(el) {
       ${lastLegs ? `<span class="last-chip"><span class="last-chip-label">Legs</span>${esc(lastLegs.templateName)} · ${shortDate(lastLegs.date)}</span>` : ''}
     </div>` : '';
 
+  const doneNow = isPeekingHome() ? completedInSession(activeSession) : [];
+  const inProgressCard = isPeekingHome()
+    ? `<div class="card inprog-card" id="inprog-card">
+        <p class="section-title" style="margin:0 0 6px">In progress: ${esc(activeSession.templateName || 'Workout')}</p>
+        ${doneNow.length
+          ? `<ul class="inprog-list">${doneNow.map(d => `<li>${esc(d.name)} <span class="inprog-sets">${d.done}/${d.total} sets</span></li>`).join('')}</ul>`
+          : '<p class="inprog-empty">No sets checked off yet.</p>'}
+       </div>`
+    : '';
   const coachBanner = _pendingCoachNote
     ? `<div class="coach-pending-banner" id="coach-pending-banner">
         <span>Coach note ready for <strong>${esc(_pendingCoachNote.bodyPart)}</strong> — tap a template to start</span>
@@ -322,6 +350,7 @@ export async function renderLogTab(el) {
         <div class="log-kicker">${kicker}</div>
         <h1 class="log-hero">Let's<br><span class="hero-accent">move.</span></h1>
         ${streakPill}
+        ${inProgressCard}
         ${coachBanner}
       </div>
       <div class="card week-card">
@@ -357,6 +386,7 @@ export async function renderLogTab(el) {
     card.innerHTML = `<span class="template-name">${esc(tpl.name)}</span><span class="tpl-card-right">${durationTag}<span class="template-tag tag-${esc(tpl.bodyPartGroup)}">${esc(tpl.bodyPartGroup)}</span><button class="tpl-gear-btn" title="Edit template">${icon('settingsGear', 16)}</button></span>`;
     card.addEventListener('click', e => {
       if (!e.target.closest('.tpl-gear-btn')) {
+        if (isPeekingHome()) { toast('A workout is in progress. Tap Resume workout first.', { type: 'error' }); return; }
         const note = _pendingCoachNote?.note || '';
         _pendingCoachNote = null;
         showPreChecklist(el, tpl, note);
@@ -667,6 +697,7 @@ async function renderActiveSession(el) {
       <div class="session-header">
         <span class="session-name">${esc(activeSession.templateName)}</span>
         <div style="display:flex;gap:8px">
+          <button class="btn btn-ghost" id="peek-home-btn" style="min-height:36px;font-size:14px" title="See today’s log and PT without ending the workout">Log</button>
           <button class="btn btn-ghost" id="discard-btn" style="min-height:36px;font-size:14px;color:var(--danger);border-color:var(--danger)">Discard</button>
           <button class="btn btn-ghost session-finish-btn" id="finish-btn" style="min-height:36px;font-size:14px">Finish</button>
         </div>
@@ -714,7 +745,7 @@ async function renderActiveSession(el) {
   const meta = [];
   for (let i = 0; i < activeSession.exercises.length; i++) {
     const ex = activeSession.exercises[i];
-    const exDef = await getExercise(ex.exerciseId);
+    const exDef = (await getExercise(ex.exerciseId)) || stubDefFor(ex);
     const prev = await getLastSessionForExercise(ex.exerciseId);
     ex.exerciseName = exDef.name;
     prefillFromLastSession(ex, exDef, prev); // start from what you actually did last time
@@ -747,6 +778,11 @@ async function renderActiveSession(el) {
   }
   el.querySelector('#finish-btn').addEventListener('click', () => showPostChecklist(el));
   el.querySelector('#sticky-finish-btn').addEventListener('click', () => showPostChecklist(el));
+  el.querySelector('#peek-home-btn')?.addEventListener('click', async () => {
+    persistActiveSession();
+    _peekHome = true;
+    switchTab('log');
+  });
   el.querySelector('#discard-btn').addEventListener('click', async () => {
     if (await confirmSheet({ title: 'Discard workout?', body: 'All logged data will be lost.', confirmLabel: 'Discard', danger: true })) {
       clearRest();
@@ -2076,6 +2112,32 @@ export function filterExercises(exercises, query) {
   });
 }
 
+// A logged exercise whose definition was deleted still renders (from its saved name).
+function stubDefFor(ex) {
+  const timed = (ex.sets || []).some(st => st.seconds != null && st.reps == null);
+  return { id: ex.exerciseId, name: ex.exerciseName || 'Deleted exercise', bodyPartGroup: 'arms', equipment: '', unit: timed ? 'seconds' : 'lbs', isTimed: timed, isUnilateral: (ex.sets || []).some(st => st.side), isBodyweight: false, notes: '' };
+}
+
+// Custom exercises: anything not shipped with the app (repo ids start with "ex-").
+export const isCustomExercise = d => !!d && (d.custom === true || !String(d.id || '').startsWith('ex-'));
+const normName = n => String(n || '').replace(/[_-]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+export function findSameName(name, defs) {
+  const n = normName(name);
+  return n ? (defs || []).find(d => normName(d.name) === n) || null : null;
+}
+// Build a custom exercise definition from the create form's answers.
+export function buildCustomExercise({ name, group, sides, load, measure }, newId = () => crypto.randomUUID()) {
+  const timed = measure === 'time';
+  const bodyweight = load === 'bodyweight';
+  return {
+    id: newId(), name: String(name).trim(), bodyPartGroup: ['arms', 'legs', 'core'].includes(group) ? group : 'arms',
+    equipment: bodyweight ? 'bodyweight' : '', machineId: null,
+    unit: timed ? 'seconds' : (bodyweight ? 'reps' : 'lbs'),
+    isTimed: timed, isUnilateral: sides === 'one', isBodyweight: bodyweight && !timed,
+    notes: '', custom: true, createdAt: Date.now(),
+  };
+}
+
 async function showAddExerciseModal(el, cardsEl) {
   // Sort by group then name so the unfiltered list is easy to scan.
   const exercises = (await getExercises()).slice().sort((a, b) =>
@@ -2087,7 +2149,8 @@ async function showAddExerciseModal(el, cardsEl) {
       <h2 class="modal-title" style="margin-bottom:10px">Add Exercise</h2>
       <input class="input" id="add-ex-search" type="search" placeholder="Search exercises…" autocomplete="off" autocapitalize="off" style="margin-bottom:10px">
       <div id="add-ex-list" style="flex:1;min-height:0;overflow-y:auto"></div>
-      <button class="btn btn-ghost btn-full" id="cancel-add-ex" style="margin-top:12px">Cancel</button>
+      <button class="btn btn-secondary btn-full" id="create-ex-btn" style="margin-top:12px">+ Create new exercise</button>
+      <button class="btn btn-ghost btn-full" id="cancel-add-ex" style="margin-top:8px">Cancel</button>
     </div>
   `;
   const listEl = overlay.querySelector('#add-ex-list');
@@ -2097,8 +2160,8 @@ async function showAddExerciseModal(el, cardsEl) {
   function renderList() {
     const matches = filterExercises(exercises, searchEl.value);
     listEl.innerHTML = matches.length
-      ? matches.map(ex => `<button class="template-card add-ex-pick" data-id="${esc(ex.id)}" style="margin-bottom:8px"><span class="template-name">${esc(ex.name)}</span><span class="template-tag tag-${esc(ex.bodyPartGroup)}">${esc(ex.bodyPartGroup)}</span></button>`).join('')
-      : '<p class="settings-hint" style="padding:12px 4px">No exercises match — try a different word, or add it in Settings → Exercise Library.</p>';
+      ? matches.map(ex => `<button class="template-card add-ex-pick" data-id="${esc(ex.id)}" style="margin-bottom:8px"><span class="template-name">${esc(ex.name)}${isCustomExercise(ex) ? ' <span class="custom-tag">custom</span>' : ''}</span><span class="template-tag tag-${esc(ex.bodyPartGroup)}">${esc(ex.bodyPartGroup)}</span></button>`).join('')
+      : '<p class="settings-hint" style="padding:12px 4px">No exercises match. Tap “Create new exercise” below to make it.</p>';
   }
 
   async function pick(exId) {
@@ -2129,7 +2192,66 @@ async function showAddExerciseModal(el, cardsEl) {
     if (btn) pick(btn.dataset.id);
   });
   overlay.querySelector('#cancel-add-ex').addEventListener('click', close);
+  overlay.querySelector('#create-ex-btn').addEventListener('click', () => showCreateForm(searchEl.value));
   searchEl.focus();
+
+  // Create a brand-new exercise, save it to the library (marked custom) and add it now.
+  function showCreateForm(prefill = '') {
+    const seg = (name, opts) => `<div class="seg-control cx-seg" data-seg="${name}">${opts.map(([v, label], i) =>
+      `<button type="button" class="seg-btn${i === 0 ? ' active' : ''}" data-v="${v}">${label}</button>`).join('')}</div>`;
+    overlay.querySelector('.modal-sheet').innerHTML = `
+      <h2 class="modal-title" style="margin-bottom:10px">New exercise</h2>
+      <div style="flex:1;min-height:0;overflow-y:auto">
+        <label class="cx-label" for="cx-name">Name</label>
+        <input class="input" id="cx-name" type="text" autocomplete="off" value="${esc(prefill)}" placeholder="e.g. Stair Stepper Intervals">
+        <p class="cx-warn hidden" id="cx-warn"></p>
+        <label class="cx-label">Body area</label>
+        ${seg('group', [['arms', 'Arms'], ['legs', 'Legs'], ['core', 'Core']])}
+        <label class="cx-label">Sides</label>
+        ${seg('sides', [['both', 'Both at once'], ['one', 'One side at a time']])}
+        <label class="cx-label">Load</label>
+        ${seg('load', [['weighted', 'Weighted'], ['bodyweight', 'Bodyweight']])}
+        <label class="cx-label">Measured by</label>
+        ${seg('measure', [['reps', 'Sets and reps'], ['time', 'Time (hold)']])}
+        <p class="settings-hint" style="margin-top:8px">Cardio (duration, distance, level, calories) is coming next.</p>
+      </div>
+      <button class="btn btn-primary btn-full" id="cx-save" style="margin-top:12px">Create and add</button>
+      <button class="btn btn-ghost btn-full" id="cx-back" style="margin-top:8px">Back</button>`;
+    const sheet = overlay.querySelector('.modal-sheet');
+    const answers = { group: activeSession?.bodyPartGroup || 'arms', sides: 'both', load: 'weighted', measure: 'reps' };
+    sheet.querySelectorAll('.cx-seg').forEach(segEl => {
+      const key = segEl.dataset.seg;
+      segEl.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.v === answers[key]));
+      segEl.addEventListener('click', e => {
+        const b = e.target.closest('.seg-btn'); if (!b) return;
+        answers[key] = b.dataset.v;
+        segEl.querySelectorAll('.seg-btn').forEach(x => x.classList.toggle('active', x === b));
+      });
+    });
+    const nameEl = sheet.querySelector('#cx-name');
+    const warnEl = sheet.querySelector('#cx-warn');
+    const checkName = () => {
+      const same = findSameName(nameEl.value, exercises);
+      warnEl.classList.toggle('hidden', !same);
+      warnEl.innerHTML = same ? `“${esc(same.name)}” already exists. <button type="button" class="link-btn" id="cx-use">Use that one</button>` : '';
+      sheet.querySelector('#cx-use')?.addEventListener('click', () => pick(same.id));
+      return same;
+    };
+    nameEl.addEventListener('input', checkName);
+    checkName();
+    sheet.querySelector('#cx-back').addEventListener('click', () => showAddExerciseModal(el, cardsEl));
+    sheet.querySelector('#cx-save').addEventListener('click', async () => {
+      const name = nameEl.value.trim();
+      if (!name) { toast('Give it a name first.', { type: 'error' }); nameEl.focus(); return; }
+      if (checkName()) { toast('That name already exists. Use it, or pick a different name.', { type: 'error' }); return; }
+      const def = buildCustomExercise({ name, ...answers });
+      await addExercise(def);
+      exercises.push(def);
+      toast(`Saved “${def.name}” to your exercises.`);
+      pick(def.id);
+    });
+    nameEl.focus();
+  }
 }
 
 function showWalkForm(el) {

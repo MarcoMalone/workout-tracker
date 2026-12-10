@@ -1,4 +1,5 @@
 import { addExercise, getExercise, addTemplate, getTemplate, deleteTemplate, getSetting, setSetting } from './db.js';
+import { rescaleChecklistLog } from './metrics.js';
 
 const MIGRATE_V = 6;
 
@@ -6,6 +7,8 @@ const MIGRATE_V = 6;
 // merged over whatever is already in the DB (see upsertLibraryExercise below), which
 // preserves the fields the user owns in-app. Never write a bare addExercise() of these
 // records — put() is a whole-record replace and silently wipes user edits.
+const FOREARM_PICK_IDS = ['ex-claw-grip-plate-raise', 'ex-fingertip-roll-curl', 'ex-grip-spiders'];
+
 const ALL_EXERCISES = [
   // === ARM EXERCISES (updated to add isBodyweight where applicable) ===
   { id: 'ex-mn-lat-pulldown', name: 'Neutral-Grip Lat Pulldown', bodyPartGroup: 'arms', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: '', variationGroupId: 'grp-lat-pulldown', variationBase: 'Lat Pulldown', variationLabel: 'Neutral-Grip' },
@@ -107,6 +110,12 @@ const ALL_EXERCISES = [
   { id: 'ex-seated-hip-rotations', name: 'Seated Hip Rotations', bodyPartGroup: 'legs', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: '' },
   { id: 'ex-pelvic-floor-elevators', name: 'Pelvic Floor Elevators w/ Lengthening (Seated)', bodyPartGroup: 'legs', equipment: 'bodyweight', machineId: null, unit: 'seconds', isTimed: true, isUnilateral: false, isBodyweight: true, notes: '5s hold per rep — log as 25s per set (5 reps × 5s)' },
   { id: 'ex-butterfly-pf-stretch', name: 'Butterfly Stretch w/ Pelvic Floor Relaxation', bodyPartGroup: 'legs', equipment: 'bodyweight', machineId: null, unit: 'seconds', isTimed: true, isUnilateral: false, isBodyweight: true, notes: '' },
+  // Dec 2026 (Marco's 12-10 list): leg-day hip IR with a band, and the forearm
+  // candidates for the "spider grip" slot he has not picked yet.
+  { id: 'ex-prone-banded-hip-ir', name: 'Prone Banded Hip Internal Rotation', bodyPartGroup: 'legs', equipment: 'band', machineId: null, unit: 'reps', isTimed: false, isUnilateral: true, isBodyweight: true, notes: 'Face down, working knee bent 90°. Band around that ankle, anchored low on the INNER side (toward the other leg). Rotate the foot OUTWARD, away from the midline, pause 1–2 s, return slowly. Hips flat, pelvis does not lift or twist; the thigh stays still, only the shin moves. Start with a light band. 10–12 per side.' },
+  { id: 'ex-claw-grip-plate-raise', name: 'Claw-Grip Plate Raise', bodyPartGroup: 'arms', equipment: 'plate', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Candidate for the spider-grip forearm slot. Hold a plate from the top with fingertips spread, raise it with the wrist.' },
+  { id: 'ex-fingertip-roll-curl', name: 'Fingertip Roll Curl', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Candidate for the spider-grip forearm slot. Let the dumbbell roll down to the fingertips, then curl it back into the fist.' },
+  { id: 'ex-grip-spiders', name: 'Spiders (Grip Switches)', bodyPartGroup: 'arms', equipment: 'barbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: 'Candidate for the spider-grip forearm slot. Hold a loaded bar and switch grips: palms down, mixed, palms up.' },
 ];
 
 // ── Canonical templates ────────────────────────────────────────────────────
@@ -180,11 +189,15 @@ const ALL_TEMPLATES = [
       { exerciseId: 'ex-half-kneeling-landmine-press', variantIds: ['ex-half-kneeling-landmine-press', 'ex-half-kneeling-cable-press', 'ex-seated-shoulder-press'], variantMode: 'choice', defaultSets: 3, targetReps: 10, order: 0 }, // per side
       { exerciseId: 'ex-db-bench', defaultSets: 3, targetReps: 12, defaultWeight: 65, order: 1 },
       { exerciseId: 'ex-push-ups', defaultSets: 3, targetReps: 10, order: 2 },
-      { exerciseId: 'ex-rope-tricep-pushdowns', defaultSets: 3, targetReps: 12, defaultWeight: 35, order: 3 },
+      // Overhead extension to failure, straight into rope pushdowns to failure: one superset pair.
+      { exerciseId: 'ex-overhead-tricep-extension', defaultSets: 3, targetReps: 12, supersetId: 'ss-armb-triceps', order: 3 },
+      { exerciseId: 'ex-rope-tricep-pushdowns', defaultSets: 3, targetReps: 12, defaultWeight: 35, supersetId: 'ss-armb-triceps', order: 3.5 },
       { exerciseId: 'ex-face-pulls', defaultSets: 3, targetReps: 12, defaultWeight: 30, order: 4 },
       { exerciseId: 'ex-pec-flys-machine', defaultSets: 3, targetReps: 12, defaultWeight: 92.5, order: 5 },
       { exerciseId: 'ex-single-arm-lateral-raises', defaultSets: 3, targetReps: 12, defaultWeight: 10, order: 6 }, // 3 PER SIDE (unilateral doubles to 6 rows)
       { exerciseId: 'ex-forearm-rope-rollups', defaultSets: 3, targetReps: 2, defaultWeight: 5, order: 7 },
+      // Placeholder until Marco picks his spider-grip forearm exercise: optional choice slot.
+      { exerciseId: 'ex-claw-grip-plate-raise', variantIds: FOREARM_PICK_IDS, variantMode: 'choice', optional: true, defaultSets: 2, targetReps: 10, order: 7.5 },
       // Core finisher — appended at the end (after current final exercise)
       { exerciseId: 'ex-bird-dog', defaultSets: 2, targetReps: 10, order: 8 },
       { exerciseId: 'ex-dead-bug', defaultSets: 2, targetReps: 10, order: 9 },
@@ -200,6 +213,7 @@ const ALL_TEMPLATES = [
     exercises: [
       { exerciseId: 'ex-hip-adduction-machine', defaultSets: 2, targetReps: 15, defaultWeight: 120, order: 0 },
       { exerciseId: 'ex-hip-abduction-machine', defaultSets: 2, targetReps: 15, defaultWeight: 130, order: 1 },
+      { exerciseId: 'ex-prone-banded-hip-ir', defaultSets: 3, targetReps: 12, order: 1.5 }, // per side
       { exerciseId: 'ex-bulgarian-split-squat', defaultSets: 3, targetReps: 10, defaultWeight: 25, order: 2 }, // 3 per leg
       { exerciseId: 'ex-calf-raises', defaultSets: 3, targetReps: 15, defaultWeight: 50, order: 3 },
       { exerciseId: 'ex-leg-extensions', defaultSets: 3, targetReps: 12, defaultWeight: 70, order: 4 },
@@ -350,23 +364,32 @@ export async function migrateNewTemplates() {
   await ensureArmAThrowerMobility();
   await ensureArmAThrowerDrillsOut();
   await ensureDailyPtGoal();
+  await ensureDailyPtDec10();
+  await ensureLegsAHipIR();
+  await ensureArmBTricepPair();
+  await ensureArmBForearmPick();
 }
 
 // One-time (1.7.47): Marco's daily PT as ONE checklist goal on the Log home. A day counts
 // only when every item is ticked. Only on his device (marked by the Thrower template), and
 // only if the goal is not already there; he edits the list in-app afterwards (Edit list).
 const DAILY_PT_GOAL_KEY = 'goalSync_dailyPt_2026_11';
+// 12-10 wording (Marco's list).
+const PIGEON_DETAIL = '30–60 sec each side, 2 rounds';
+const PRONATION_DETAIL = '3×10; forearm on a table, palm up, turn palm down and back with control';
+const FOAM_ROLL_DETAIL = '3 parts: pec flys, opposite-arm reaches, snow angels (3 lb dumbbells)';
+const ROW_ER_DETAIL = '3×10 each arm; row, rotate out, press the arm up and hold the top';
 export const DAILY_PT_ITEMS = [
   ['Adductor rehab', 'Seated hip rotations', '2×12'],
   ['Adductor rehab', 'Copenhagens with active adduction', '3×10'],
   ['Adductor rehab', 'Kneeling hip adductor stretch', '2×30 sec'],
   ['Adductor rehab', 'Thomas hip flexor stretch', '2×30 sec'],
+  ['Adductor rehab', 'Pigeon stretch', PIGEON_DETAIL],
   ['Arm nerve', 'Radial nerve glides', '3×10'],
-  ['T-spine and pecs', 'Floor pec flys', '3 lb dumbbells'],
-  ['T-spine and pecs', 'Floor opposite-arm reaches', '3 lb dumbbells'],
-  ['T-spine and pecs', 'Floor snow angels', '3 lb dumbbells'],
+  ['Arm nerve', 'Wrist pronation on table', PRONATION_DETAIL],
+  ['T-spine and pecs', 'Postural foam roll', FOAM_ROLL_DETAIL],
   ['T-spine and pecs', 'Banded thread the needle', ''],
-  ['T-spine and pecs', 'Band row to external rotation to press', '3×10 each arm'],
+  ['T-spine and pecs', 'Band row to external rotation to press', ROW_ER_DETAIL],
 ];
 async function ensureDailyPtGoal() {
   if (await getSetting(DAILY_PT_GOAL_KEY)) return;
@@ -674,4 +697,148 @@ async function ensureArmAThrowerDrillsOut() {
     }
   }
   await setSetting(ARMA_THROWER_DRILLS_OUT_KEY, true);
+}
+
+
+// ── 12-10 changes from Marco's list ───────────────────────────────────────────
+
+// Daily PT: the three floor drills become ONE "Postural foam roll" item with its 3 parts
+// (keeps the first drill's id so today's tick survives), pigeon stretch joins the leg
+// group, wrist pronation joins the arm group, and the row-ER-press wording is fixed.
+// Matches items by their current title, so anything Marco renamed in-app is left alone.
+// Ticks key on item id; the past-days log is rescaled only if the item count changes.
+const PT_DEC10_KEY = 'goalSync_dailyPt_2026_12_10';
+export function applyPtDec10(goal, newId = n => `pt-${n}`) {
+  const items = (goal.items || []).map(it => ({ ...it }));
+  const find = re => items.findIndex(it => re.test(it.title || ''));
+  const floor = [/^floor pec fl/i, /^floor opposite-arm/i, /^floor snow angel/i].map(find);
+  if (floor.every(i => i !== -1) && find(/foam roll/i) === -1) {
+    const keep = items[floor[0]];
+    keep.title = 'Postural foam roll';
+    keep.detail = FOAM_ROLL_DETAIL;
+    const drop = new Set([items[floor[1]].id, items[floor[2]].id]);
+    for (let k = items.length - 1; k >= 0; k--) if (drop.has(items[k].id)) items.splice(k, 1);
+  } else if (find(/foam roll/i) === -1) {
+    items.push({ id: '', title: 'Postural foam roll', detail: FOAM_ROLL_DETAIL, group: 'T-spine and pecs' });
+  }
+  const row = find(/row to external rotation/i);
+  if (row !== -1) items[row].detail = ROW_ER_DETAIL;
+  const insertAfterGroup = (group, item) => {
+    let at = -1;
+    items.forEach((it, k) => { if ((it.group || '') === group) at = k; });
+    if (at === -1) items.push(item); else items.splice(at + 1, 0, item);
+  };
+  if (find(/pigeon/i) === -1) insertAfterGroup('Adductor rehab', { id: '', title: 'Pigeon stretch', detail: PIGEON_DETAIL, group: 'Adductor rehab' });
+  if (find(/pronation/i) === -1) insertAfterGroup('Arm nerve', { id: '', title: 'Wrist pronation on table', detail: PRONATION_DETAIL, group: 'Arm nerve' });
+  // Fresh ids for new items, never colliding with existing ones.
+  // Avoid every id the list ever had, so a merged-away item's tick never lands on a new item.
+  const used = new Set([...(goal.items || []), ...items].map(it => it.id).filter(Boolean));
+  let n = 1;
+  for (const it of items) {
+    if (it.id) continue;
+    while (used.has(newId(n))) n++;
+    it.id = newId(n); used.add(it.id);
+  }
+  return { ...goal, items, target: items.length };
+}
+async function ensureDailyPtDec10() {
+  if (await getSetting(PT_DEC10_KEY)) return;
+  const goals = (await getSetting('goals')) || [];
+  const gi = goals.findIndex(g => g.id === 'goal-daily-pt');
+  if (gi !== -1 && Array.isArray(goals[gi].items) && goals[gi].items.length) {
+    const before = goals[gi];
+    const after = applyPtDec10(before);
+    goals[gi] = after;
+    await setSetting('goals', goals);
+    // Today's ticks key on item id: drop ticks of merged-away items and keep today's count in step.
+    const ids = new Set(after.items.map(it => it.id));
+    const checks = (await getSetting('goalChecks')) || {};
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const todays = ((checks[before.id] || {})[today] || []).filter(id => ids.has(id));
+    if (checks[before.id] && checks[before.id][today]) {
+      checks[before.id][today] = todays;
+      await setSetting('goalChecks', checks);
+      const log = (await getSetting('goalLog')) || {};
+      (log[before.id] = log[before.id] || {})[today] = todays.length;
+      await setSetting('goalLog', log);
+    }
+    if (after.items.length !== before.items.length) {
+      const log = (await getSetting('goalLog')) || {};
+      log[before.id] = rescaleChecklistLog(log[before.id] || {}, before.items.length, after.items.length);
+      await setSetting('goalLog', log);
+    }
+  }
+  await setSetting(PT_DEC10_KEY, true);
+}
+
+// Generic one-slot insert after an anchor, for the syncs below.
+async function insertSlot(templateId, anchorMatch, slot) {
+  const t = await getTemplate(templateId);
+  if (!t || !Array.isArray(t.exercises)) return false;
+  const ex = t.exercises.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  if (ex.some(e => e.exerciseId === slot.exerciseId)) return false;
+  const i = ex.findIndex(anchorMatch);
+  ex.splice(i === -1 ? ex.length : i + 1, 0, slot);
+  ex.forEach((e, k) => { e.order = k; });
+  t.exercises = ex;
+  await addTemplate(t);
+  return true;
+}
+
+// Legs A: prone banded hip IR right after the hip abduction machine (end if it is gone).
+const LEGS_A_HIP_IR_KEY = 'tplSync_legsAHipIR_2026_12';
+async function ensureLegsAHipIR() {
+  if (await getSetting(LEGS_A_HIP_IR_KEY)) return;
+  await insertSlot('tpl-legs-a', e => e.exerciseId === 'ex-hip-abduction-machine',
+    { exerciseId: 'ex-prone-banded-hip-ir', defaultSets: 3, targetReps: 12 });
+  await setSetting(LEGS_A_HIP_IR_KEY, true);
+}
+
+// Arm B: overhead extension then rope pushdowns as a superset pair (each round logs both).
+// The device copy has them as ONE choice slot; split it back into two linked slots.
+const ARMB_TRICEP_PAIR_KEY = 'tplSync_armBTricepPair_2026_12';
+export function pairTriceps(exercises, ssId = 'ss-armb-triceps') {
+  const ex = exercises.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(e => ({ ...e }));
+  const OH = 'ex-overhead-tricep-extension', ROPE = 'ex-rope-tricep-pushdowns';
+  let i = ex.findIndex(e => e.exerciseId === OH || (e.variantIds || []).includes(OH));
+  if (i === -1) {
+    const r = ex.findIndex(e => e.exerciseId === ROPE);
+    if (r === -1) return null;
+    ex.splice(r, 0, { exerciseId: OH, defaultSets: ex[r].defaultSets || 3, targetReps: 12 });
+    i = r;
+  }
+  const oh = ex[i];
+  oh.exerciseId = OH;
+  delete oh.variantIds; delete oh.variantMode;
+  oh.supersetId = ssId;
+  const r = ex.findIndex((e, k) => k !== i && e.exerciseId === ROPE);
+  if (r === -1) {
+    ex.splice(i + 1, 0, { exerciseId: ROPE, defaultSets: oh.defaultSets || 3, targetReps: 12, defaultWeight: 35, supersetId: ssId });
+  } else {
+    const [rope] = ex.splice(r, 1);
+    rope.supersetId = ssId;
+    delete rope.variantIds; delete rope.variantMode;
+    ex.splice(ex.indexOf(oh) + 1, 0, rope);
+  }
+  ex.forEach((e, k) => { e.order = k; });
+  return ex;
+}
+async function ensureArmBTricepPair() {
+  if (await getSetting(ARMB_TRICEP_PAIR_KEY)) return;
+  const t = await getTemplate('tpl-arm-b');
+  if (t && Array.isArray(t.exercises)) {
+    const ex = pairTriceps(t.exercises);
+    if (ex) { t.exercises = ex; await addTemplate(t); }
+  }
+  await setSetting(ARMB_TRICEP_PAIR_KEY, true);
+}
+
+// Arm B: optional placeholder for the spider-grip forearm exercise, after rope roll-ups.
+const ARMB_FOREARM_PICK_KEY = 'tplSync_armBForearmPick_2026_12';
+async function ensureArmBForearmPick() {
+  if (await getSetting(ARMB_FOREARM_PICK_KEY)) return;
+  await insertSlot('tpl-arm-b', e => e.exerciseId === 'ex-forearm-rope-rollups',
+    { exerciseId: FOREARM_PICK_IDS[0], variantIds: FOREARM_PICK_IDS.slice(), variantMode: 'choice', optional: true, defaultSets: 2, targetReps: 10 });
+  await setSetting(ARMB_FOREARM_PICK_KEY, true);
 }

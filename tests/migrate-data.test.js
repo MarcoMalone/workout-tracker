@@ -7,6 +7,7 @@ import { initDB, addTemplate, getTemplate, addExercise, getExercise, getSetting,
 // ensureX patches mutate his existing templates. Set this to reproduce that path;
 // without it, a fresh DB force-syncs the canonical templates over any seed.
 const REWORK_DONE = () => setSetting('tplSync_legsRework_2026_07_v3', true);
+const DEC10_DONE = async () => { for (const k of ['goalSync_dailyPt_2026_12_10', 'tplSync_legsAHipIR_2026_12', 'tplSync_armBTricepPair_2026_12', 'tplSync_armBForearmPick_2026_12']) await setSetting(k, true); };
 import { migrateNewTemplates } from '../migrate-data.js';
 
 beforeEach(async () => {
@@ -41,6 +42,7 @@ test('row rotation: patches Arm A seated-row slot into a close → wide auto rot
 });
 
 test('legs A Nordic: patches Marco\'s goblet slot into the Nordic-curl choice slot, keeps position', async () => {
+  await DEC10_DONE(); // later 12-10 patches tested in dec10-changes.test.js
   await REWORK_DONE();
   await addTemplate({ id: 'tpl-legs-a', name: 'Legs A', bodyPartGroup: 'legs', exercises: [
     { exerciseId: 'ex-bulgarian-split-squat', defaultSets: 3, targetReps: 10, order: 0 },
@@ -57,6 +59,7 @@ test('legs A Nordic: patches Marco\'s goblet slot into the Nordic-curl choice sl
 });
 
 test('legs A Nordic: also patches a leg-press slot (device that never got the goblet swap)', async () => {
+  await DEC10_DONE(); // later 12-10 patches tested in dec10-changes.test.js
   await REWORK_DONE();
   await addTemplate({ id: 'tpl-legs-a', name: 'Legs A', bodyPartGroup: 'legs', exercises: [
     { exerciseId: 'ex-leg-press', defaultSets: 3, targetReps: 12, defaultWeight: 180, order: 5 },
@@ -100,6 +103,7 @@ test('legs B leg-press: idempotent — does not double-insert if leg press alrea
 });
 
 test('tricep choice: turns Arm B pushdown slot into a choice slot defaulting to overhead', async () => {
+  await DEC10_DONE(); // later 12-10 patches tested in dec10-changes.test.js
   await addTemplate({ id: 'tpl-arm-b', name: 'Arm B', bodyPartGroup: 'arms', exercises: [
     { exerciseId: 'ex-db-bench', defaultSets: 3, targetReps: 12, order: 0 },
     { exerciseId: 'ex-rope-tricep-pushdowns', defaultSets: 3, targetReps: 12, order: 1 },
@@ -360,6 +364,7 @@ test('arm A (thrower) 1.7.43 copy: the two PT drills are taken back out once, re
 });
 
 test('daily PT goal: added once, first in the list, on a device with the Thrower template; in-app edits and deletes are kept', async () => {
+  await DEC10_DONE(); // later 12-10 patches tested in dec10-changes.test.js
   await addTemplate({ id: 'tpl-arm-a-thrower', name: 'Arm A (Thrower)', bodyPartGroup: 'arms', exercises: [] });
   await setSetting('goals', [{ id: 'g-old', title: 'Dead hangs', target: 3, unit: 'hangs' }]);
   await migrateNewTemplates();
@@ -370,7 +375,7 @@ test('daily PT goal: added once, first in the list, on a device with the Thrower
   expect(pt.items).toHaveLength(10);
   expect(pt.target).toBe(10);
   expect(new Set(pt.items.map(i => i.id)).size).toBe(10);
-  expect(pt.items.map(i => i.group)).toEqual([...Array(4).fill('Adductor rehab'), 'Arm nerve', ...Array(5).fill('T-spine and pecs')]);
+  expect(pt.items.map(i => i.group)).toEqual([...Array(5).fill('Adductor rehab'), 'Arm nerve', 'Arm nerve', ...Array(3).fill('T-spine and pecs')]);
   expect(pt.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   // he deletes it in-app: it does not come back
   await setSetting('goals', goals.filter(g => g.id !== 'goal-daily-pt'));
