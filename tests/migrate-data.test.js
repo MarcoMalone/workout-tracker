@@ -7,7 +7,7 @@ import { initDB, addTemplate, getTemplate, addExercise, getExercise, getSetting,
 // ensureX patches mutate his existing templates. Set this to reproduce that path;
 // without it, a fresh DB force-syncs the canonical templates over any seed.
 const REWORK_DONE = () => setSetting('tplSync_legsRework_2026_07_v3', true);
-const DEC10_DONE = async () => { for (const k of ['goalSync_dailyPt_2026_12_10', 'tplSync_legsAHipIR_2026_12', 'tplSync_armBTricepPair_2026_12', 'tplSync_armBForearmPick_2026_12']) await setSetting(k, true); };
+const DEC10_DONE = async () => { for (const k of ['goalSync_dailyPt_2026_12_10', 'tplSync_legsAHipIR_2026_12', 'tplSync_armBTricepPair_2026_12', 'tplSync_armBForearmPick_2026_12', 'tplSync_abStirPot_2026_12']) await setSetting(k, true); };
 import { migrateNewTemplates } from '../migrate-data.js';
 
 beforeEach(async () => {

@@ -86,6 +86,8 @@ const ALL_EXERCISES = [
   { id: 'ex-side-plank', name: 'Side Plank', bodyPartGroup: 'core', equipment: 'bodyweight', machineId: null, unit: 'seconds', isTimed: true, isUnilateral: true, isBodyweight: true, notes: '' },
   { id: 'ex-bird-dog', name: 'Bird Dog', bodyPartGroup: 'core', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: 'Anti-extension core stability — 3s hold per rep' },
   { id: 'ex-landmine-rotation', name: 'Landmine Rotation', bodyPartGroup: 'core', equipment: 'barbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: '' },
+  // Rotates with Cable Crunch (Arm A) and Dead Bug (Arm B), auto-advancing each session.
+  { id: 'ex-stir-the-pot', name: 'Stir the Pot (Stability Ball)', bodyPartGroup: 'core', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: 'Big squishy stability (Swiss) ball. Forearms on the ball, plank on your toes, body in one straight line, ribs down, glutes tight. Draw small circles with your forearms: half the reps one way, then the other. Hips stay still; make the circles smaller before you let the low back sag. Hits the lower abs hard: start with small circles.' },
   { id: 'ex-ab-wheel-rollout', name: 'Ab Wheel Rollout', bodyPartGroup: 'core', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: '' },
   // Loaded / dynamic core block — concentrated on Legs C (the "real" core day).
   { id: 'ex-weighted-side-plank-hip-drops', name: 'Weighted Side Plank Hip Drops', bodyPartGroup: 'core', equipment: 'plate', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: '45 lb; reps ALAP-style (as long as possible)' },
@@ -125,6 +127,11 @@ const ALL_EXERCISES = [
 // REWORK_SYNC_KEY flag. Reps within a stated range use the value shown here.
 // Unilateral exercises: defaultSets is PER SIDE (the Log tab doubles it into
 // L/R rows), so "3 sets each leg" => defaultSets: 3.
+// Ab finisher slots that take turns with Stir the Pot (Dec 2026). Arrays are copied per slot below.
+const AB_ROTATION = {
+  get crunch() { return ['ex-cable-crunch', 'ex-stir-the-pot']; },
+  get deadBug() { return ['ex-dead-bug', 'ex-stir-the-pot']; },
+};
 const ALL_TEMPLATES = [
   // ── Arm A — back/biceps day + core finisher (Cable Crunch + Pallof) before Dead Hangs ──
   {
@@ -142,7 +149,7 @@ const ALL_TEMPLATES = [
       { exerciseId: 'ex-hammer-curls', defaultSets: 3, targetReps: 10, defaultWeight: 25, order: 4 },
       { exerciseId: 'ex-reverse-cable-flys', defaultSets: 3, targetReps: 12, defaultWeight: 50, order: 5 },
       // Core finisher — inserted immediately before Dead Hangs
-      { exerciseId: 'ex-cable-crunch', defaultSets: 2, targetReps: 12, defaultWeight: 50, order: 6 },
+      { exerciseId: 'ex-cable-crunch', variantIds: AB_ROTATION.crunch, variantMode: 'auto', defaultSets: 2, targetReps: 12, defaultWeight: 50, order: 6 },
       { exerciseId: 'ex-pallof-press', defaultSets: 2, targetReps: 10, defaultWeight: 15, order: 7 }, // 2 per side
       // Single-leg Pallof finisher — one set per side, straight after the regular Pallof.
       // Its own slot rather than a set inside the Pallof card, so it gets its own history,
@@ -172,7 +179,7 @@ const ALL_TEMPLATES = [
       { exerciseId: 'ex-half-kneeling-cable-lift', defaultSets: 2, targetReps: 8, order: 7 }, // per side
       { exerciseId: 'ex-pallof-press', defaultSets: 2, targetReps: 10, order: 8 }, // per side
       { exerciseId: 'ex-pallof-press-single-leg', defaultSets: 1, targetReps: 10, order: 9 }, // per side
-      { exerciseId: 'ex-cable-crunch', defaultSets: 2, targetReps: 12, optional: true, order: 10 },
+      { exerciseId: 'ex-cable-crunch', variantIds: AB_ROTATION.crunch, variantMode: 'auto', defaultSets: 2, targetReps: 12, optional: true, order: 10 },
       // Optional while the arm nerves are irritable (full-bodyweight traction on the plexus).
       { exerciseId: 'ex-dead-hangs', defaultSets: 3, targetReps: null, defaultSeconds: 30, optional: true, order: 11 },
     ]
@@ -200,7 +207,7 @@ const ALL_TEMPLATES = [
       { exerciseId: 'ex-claw-grip-plate-raise', variantIds: FOREARM_PICK_IDS, variantMode: 'choice', optional: true, defaultSets: 2, targetReps: 10, order: 7.5 },
       // Core finisher — appended at the end (after current final exercise)
       { exerciseId: 'ex-bird-dog', defaultSets: 2, targetReps: 10, order: 8 },
-      { exerciseId: 'ex-dead-bug', defaultSets: 2, targetReps: 10, order: 9 },
+      { exerciseId: 'ex-dead-bug', variantIds: AB_ROTATION.deadBug, variantMode: 'auto', defaultSets: 2, targetReps: 10, order: 9 },
     ]
   },
 
@@ -368,6 +375,7 @@ export async function migrateNewTemplates() {
   await ensureLegsAHipIR();
   await ensureArmBTricepPair();
   await ensureArmBForearmPick();
+  await ensureAbStirPotRotation();
 }
 
 // One-time (1.7.47): Marco's daily PT as ONE checklist goal on the Log home. A day counts
@@ -841,4 +849,28 @@ async function ensureArmBForearmPick() {
   await insertSlot('tpl-arm-b', e => e.exerciseId === 'ex-forearm-rope-rollups',
     { exerciseId: FOREARM_PICK_IDS[0], variantIds: FOREARM_PICK_IDS.slice(), variantMode: 'choice', optional: true, defaultSets: 2, targetReps: 10 });
   await setSetting(ARMB_FOREARM_PICK_KEY, true);
+}
+
+// Ab finishers: Cable Crunch (Arm A, Arm A Thrower) and Dead Bug (Arm B) become
+// auto-rotating slots that take turns with Stir the Pot. Only a slot without its own
+// rotation is touched; every other edit to the templates is kept.
+export function addStirPotRotation(exercises) {
+  let changed = false;
+  for (const slot of exercises || []) {
+    if (slot.variantIds && slot.variantIds.length) continue;
+    const ids = slot.exerciseId === 'ex-cable-crunch' ? AB_ROTATION.crunch
+      : slot.exerciseId === 'ex-dead-bug' ? AB_ROTATION.deadBug : null;
+    if (!ids) continue;
+    slot.variantIds = ids; slot.variantMode = 'auto'; changed = true;
+  }
+  return changed;
+}
+const AB_STIRPOT_KEY = 'tplSync_abStirPot_2026_12';
+async function ensureAbStirPotRotation() {
+  if (await getSetting(AB_STIRPOT_KEY)) return;
+  for (const id of ['tpl-arm-a', 'tpl-arm-a-thrower', 'tpl-arm-b']) {
+    const tpl = await getTemplate(id);
+    if (tpl && Array.isArray(tpl.exercises) && addStirPotRotation(tpl.exercises)) await addTemplate(tpl);
+  }
+  await setSetting(AB_STIRPOT_KEY, true);
 }
