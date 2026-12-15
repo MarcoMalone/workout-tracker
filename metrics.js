@@ -1,3 +1,4 @@
+import { appNow } from './appday.js';
 // Morning readiness: four 1-5 subjective inputs → a 0-100 score. Soreness is
 // inverted (less sore = more ready). Sub-5-item wellness questionnaires track
 // fatigue as well as most objective metrics, with zero hardware.
@@ -44,7 +45,7 @@ export function activityLoad(a, kind) {
 // load. acute = last 7 days total; chronic = 28-day average week (coupled).
 // ratio in 0.8-1.3 is the evidence-backed "sweet spot"; <0.8 detraining, >1.5
 // spike/injury-risk. Returns hasBaseline:false until ~4 weeks of history exist.
-export function computeACWR(sessions, runs, walks, today = new Date()) {
+export function computeACWR(sessions, runs, walks, today = appNow()) {
   const load = {};
   const add = (date, mins) => { if (date && mins > 0) load[date] = (load[date] || 0) + mins; };
   for (const s of sessions) add(s.date, sessionLoadMinutes(s));
@@ -78,7 +79,7 @@ export function computeACWR(sessions, runs, walks, today = new Date()) {
 // Hard-set counts landed on each body-part group in the current week (Mon-Sun).
 // Each set counts if any of weight/reps/seconds was logged. Group is taken from
 // the exercise definition, falling back to the session's group.
-export function computeWeeklyVolume(sessions, exerciseGroupById = {}, today = new Date()) {
+export function computeWeeklyVolume(sessions, exerciseGroupById = {}, today = appNow()) {
   const dow = today.getDay();
   const fromMon = dow === 0 ? 6 : dow - 1;
   const monday = new Date(today);
@@ -102,7 +103,7 @@ export function computeWeeklyVolume(sessions, exerciseGroupById = {}, today = ne
 // Weekly (Mon–Sun) running + walking totals, so cardio is visible on the Progress
 // tab (the hard-set volume board counts strength only — runs/walks are invisible
 // there by design). Pure. Minutes are rounded; miles kept to one decimal.
-export function computeWeeklyCardio(runs, walks, today = new Date()) {
+export function computeWeeklyCardio(runs, walks, today = appNow()) {
   const dow = today.getDay();
   const fromMon = dow === 0 ? 6 : dow - 1;
   const monday = new Date(today);
@@ -119,7 +120,7 @@ export function computeWeeklyCardio(runs, walks, today = new Date()) {
 // Weekly cardio series for the Progress bar chart: one entry per week (oldest→
 // newest), each with that week's sessions (date + miles + minutes) and total miles.
 // Pure. `logs` are run OR walk logs (each has date + distanceMiles + durationMinutes).
-export function weeklyCardioSeries(logs, weeks = 8, today = new Date()) {
+export function weeklyCardioSeries(logs, weeks = 8, today = appNow()) {
   const dow = today.getDay();
   const fromMon = dow === 0 ? 6 : dow - 1;
   const monday = new Date(today);
@@ -284,7 +285,7 @@ export function detectStall(series) {
 
 // Consecutive days a daily goal has been met (count >= target), ending today —
 // or yesterday if today isn't met yet, so an untouched today doesn't break it.
-export function goalStreak(logForGoal = {}, target = 1, today = new Date()) {
+export function goalStreak(logForGoal = {}, target = 1, today = appNow()) {
   const met = d => (logForGoal[dayKey(d)] || 0) >= target;
   let streak = 0;
   const cur = new Date(today);
@@ -296,7 +297,7 @@ export function goalStreak(logForGoal = {}, target = 1, today = new Date()) {
 // Full / partial / missed day counts for a checklist goal over the last `days` days.
 // Today only counts once it is full (an unfinished today is not a partial day yet), and
 // days before the goal existed (`since`, YYYY-MM-DD) are not counted as missed.
-export function checklistHistory(logForGoal = {}, target = 1, { days = 30, today = new Date(), since = null } = {}) {
+export function checklistHistory(logForGoal = {}, target = 1, { days = 30, today = appNow(), since = null } = {}) {
   const out = { full: 0, partial: 0, missed: 0 };
   const cur = new Date(today);
   for (let i = 0; i < days; i++, cur.setDate(cur.getDate() - 1)) {
@@ -389,7 +390,7 @@ function localDateKey(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function buildConsistencyMap(activityByDate, weeks = 12, today = new Date()) {
+export function buildConsistencyMap(activityByDate, weeks = 12, today = appNow()) {
   const LEVEL = { arms: 3, legs: 3, core: 3, run: 2, walk: 1 };
   const dayOfWeek = today.getDay(); // 0=Sun
   const daysFromMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;

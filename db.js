@@ -1,4 +1,5 @@
 import { openDB } from './vendor/idb.js';
+import { appDayKey } from './appday.js';
 
 let _db = null;
 
@@ -259,7 +260,7 @@ export async function getPainHistory() {
   return (await getSetting('painHistory')) || [];
 }
 export async function setPain(region, level, note, dateStr) {
-  const date = dateStr || new Date().toISOString().slice(0, 10);
+  const date = dateStr || appDayKey();
   const log = await getPainLog();
   if (level > 0) log[region] = { level, note: note || '', date };
   else delete log[region];

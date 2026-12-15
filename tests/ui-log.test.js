@@ -1,3 +1,4 @@
+import { appNow } from '../appday.js';
 // @vitest-environment jsdom
 //
 // Render smoke test for the Kinetic Log-home overhaul. Mocks app.js (which
@@ -152,7 +153,7 @@ async function waitFor(cond, tries = 60) {
 let container;
 
 function todayStr() {
-  const d = new Date();
+  const d = appNow();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -555,7 +556,7 @@ test('an in-progress session persists and resumes after a reload', async () => {
 test('computeHomeStats: bars carry day-of-month and flag today', () => {
   const pad = n => String(n).padStart(2, '0');
   const dstr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const today = new Date();
+  const today = appNow();
   const { bars } = computeHomeStats([{ date: dstr(today), exercises: [] }], [], []);
 
   expect(bars).toHaveLength(7);

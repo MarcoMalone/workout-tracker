@@ -3,6 +3,7 @@ import { getBestE1RM, findPRIndices, percentChange, buildConsistencyMap, compute
 import { infoBtnHTML, termSpan, wireInfo } from './help.js';
 import { switchTab } from './app.js';
 import { icon } from './icons.js';
+import { appNow } from './appday.js';
 
 // The built Progress DOM is cached and reused across tab switches. Building it is
 // expensive (200-session read + ACWR/volume/stall compute + several Chart.js
@@ -389,7 +390,7 @@ function buildMultiActivityByDate(sessions, runs, walks) {
 }
 
 function buildMultiCells(multiByDate, weeks = 12) {
-  const today = new Date();
+  const today = appNow();
   const dow = today.getDay();
   const daysFromMon = dow === 0 ? 6 : dow - 1;
   const monday = new Date(today);
@@ -431,7 +432,7 @@ function localDateKey(d) {
 }
 
 function streakCaption(activityByDate) {
-  const today = new Date();
+  const today = appNow();
   let streak = 0;
   const d = new Date(today);
   while (activityByDate[localDateKey(d)]) {

@@ -3,10 +3,11 @@ import { buildPreWorkoutContext, buildPostWorkoutContext, callClaude, buildExpor
 import { readinessScore, computeACWR, painSummary } from './metrics.js';
 import { icon } from './icons.js';
 import { toast, confirmSheet } from './ui-feedback.js';
+import { appNow } from './appday.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const localDateStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const localDateStr = (d = appNow()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 
 function readinessNoteFor(entry) {
   if (!entry) return '';

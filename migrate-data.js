@@ -1,4 +1,5 @@
-import { addExercise, getExercise, addTemplate, getTemplate, deleteTemplate, getSetting, setSetting } from './db.js';
+import { addExercise, getExercise, addTemplate, getTemplate, deleteTemplate, getSetting, setSetting, getAllSessions, saveSession } from './db.js';
+import { DAY_START_HOUR } from './appday.js';
 import { rescaleChecklistLog } from './metrics.js';
 
 const MIGRATE_V = 6;
@@ -376,6 +377,7 @@ export async function migrateNewTemplates() {
   await ensureArmBTricepPair();
   await ensureArmBForearmPick();
   await ensureAbStirPotRotation();
+  await ensureLateNightDays();
 }
 
 // One-time (1.7.47): Marco's daily PT as ONE checklist goal on the Log home. A day counts
@@ -873,4 +875,51 @@ async function ensureAbStirPotRotation() {
     if (tpl && Array.isArray(tpl.exercises) && addStirPotRotation(tpl.exercises)) await addTemplate(tpl);
   }
   await setSetting(AB_STIRPOT_KEY, true);
+}
+
+// The app day now runs 4 am to 4 am. One-time backfill (2026-12-15):
+//  - A logged workout that STARTED between midnight and 4 am, and is dated that same
+//    calendar day, moves to the day before (Marco's midnight Arm sessions count for the
+//    evening they began).
+//  - PT ticks Marco re-clicked after midnight on Mon 12-14 landed on 12-15: merged back
+//    into 12-14. Only while it is still before Tue 12-15 4 pm, so real Tuesday ticks
+//    made later in the day are never moved.
+export function lateNightDate(session) {
+  if (!session || !session.startedAt || !session.date) return null;
+  const s = new Date(session.startedAt);
+  if (s.getHours() >= DAY_START_HOUR) return null;
+  const cal = `${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, '0')}-${String(s.getDate()).padStart(2, '0')}`;
+  if (session.date !== cal) return null;
+  const p = new Date(s.getFullYear(), s.getMonth(), s.getDate() - 1);
+  return `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, '0')}-${String(p.getDate()).padStart(2, '0')}`;
+}
+export function mergeDayTicks(checksForGoal = {}, from, to) {
+  const moved = checksForGoal[from];
+  if (!Array.isArray(moved) || !moved.length) return null;
+  const merged = Array.from(new Set([...(checksForGoal[to] || []), ...moved]));
+  const out = { ...checksForGoal, [to]: merged };
+  delete out[from];
+  return out;
+}
+const LATE_NIGHT_KEY = 'daySync_4amCutoff_2026_12_15';
+async function ensureLateNightDays(now = new Date()) {
+  if (await getSetting(LATE_NIGHT_KEY)) return;
+  for (const s of await getAllSessions(100000)) {
+    const d = lateNightDate(s);
+    if (d) { s.date = d; await saveSession(s); }
+  }
+  if (now < new Date(2026, 11, 15, 16, 0, 0)) {
+    const checks = (await getSetting('goalChecks')) || {};
+    const pt = mergeDayTicks(checks['goal-daily-pt'], '2026-12-15', '2026-12-14');
+    if (pt) {
+      checks['goal-daily-pt'] = pt;
+      await setSetting('goalChecks', checks);
+      const log = (await getSetting('goalLog')) || {};
+      const g = log['goal-daily-pt'] || (log['goal-daily-pt'] = {});
+      g['2026-12-14'] = pt['2026-12-14'].length;
+      delete g['2026-12-15'];
+      await setSetting('goalLog', log);
+    }
+  }
+  await setSetting(LATE_NIGHT_KEY, true);
 }

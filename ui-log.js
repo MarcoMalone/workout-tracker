@@ -11,10 +11,11 @@ import { resolveVariant, isRotating } from './rotation.js';
 import { enableReorderDrag } from './reorder-drag.js';
 import { icon } from './icons.js';
 import { mountReferencePhoto } from './ui-exercise-photo.js';
+import { appNow, DAY_START_HOUR } from './appday.js';
 export { groupExercises, roundSlots, leaveSuperset };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function localDateStr(d = new Date()) {
+function localDateStr(d = appNow()) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 
@@ -154,7 +155,7 @@ export function computeHomeStats(sessions, runs, walks) {
   for (const r of runs) bump(r.date, 0, false);
   for (const w of walks) bump(w.date, 0, false);
 
-  const today = new Date();
+  const today = appNow();
   const dow = today.getDay();               // 0 = Sun
   const fromMon = dow === 0 ? 6 : dow - 1;
   const monday = new Date(today);
@@ -245,7 +246,9 @@ function toTimeInput(ts) {
 function fromTimeInput(timeStr, dateStr) {
   const [h, m] = timeStr.split(':').map(Number);
   let d = new Date();
-  if (dateStr) { const [y, mo, day] = dateStr.split('-').map(Number); d = new Date(y, mo - 1, day); }
+  // On a dated session, a time before 4 am is the early morning after that day (the
+  // app day runs 4 am to 4 am), so 12:30 am on Monday's workout is Tuesday 12:30 am.
+  if (dateStr) { const [y, mo, day] = dateStr.split('-').map(Number); d = new Date(y, mo - 1, day + (h < DAY_START_HOUR ? 1 : 0)); }
   d.setHours(h, m, 0, 0);
   return d.getTime();
 }
@@ -329,7 +332,7 @@ export async function renderLogTab(el) {
   const barsHtml = bars.map(b =>
     `<div class="week-bar${b.hot ? ' hot' : ''}${b.isToday ? ' is-today' : ''}">${b.h > 0 ? `<span class="fill" style="height:${b.h}%"></span>` : ''}<span class="day">${b.day}<span class="day-num">${b.dom}</span></span></div>`
   ).join('');
-  const now = new Date();
+  const now = appNow();
   const kicker = `${now.toLocaleDateString('en-US', { weekday: 'long' })} · ${now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
   const runIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="4" r="1.7"/><path d="M12 21l1.5-5-3-2.5 1-5 3.5 3 3 .5"/><path d="M5 14l3-.5 1.5 2.5"/></svg>`;
   const walkIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="1.7"/><path d="M9 21l2-6 3 2v4"/><path d="M11 15l-1-5 4 1 2 3"/></svg>`;
@@ -1801,7 +1804,7 @@ async function generateAdjustedTemplate(template, sorenessNote, apiKey) {
   const adjustments = await buildAdjustedWorkoutTemplate(template, exercises, combinedNote, healthContext, apiKey);
   if (!adjustments || adjustments.length === 0) return null;
 
-  const today = new Date();
+  const today = appNow();
   const dateStr = today.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const adjustedTemplate = {
     id: `tpl-adjusted-${Date.now()}`,
