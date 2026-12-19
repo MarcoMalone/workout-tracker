@@ -7,14 +7,17 @@ import { initDB, addTemplate, getTemplate, addExercise, getExercise, getSetting,
 // ensureX patches mutate his existing templates. Set this to reproduce that path;
 // without it, a fresh DB force-syncs the canonical templates over any seed.
 const REWORK_DONE = () => setSetting('tplSync_legsRework_2026_07_v3', true);
-const DEC10_DONE = async () => { for (const k of ['goalSync_dailyPt_2026_12_10', 'tplSync_legsAHipIR_2026_12', 'tplSync_armBTricepPair_2026_12', 'tplSync_armBForearmPick_2026_12', 'tplSync_abStirPot_2026_12', 'daySync_4amCutoff_2026_12_15']) await setSetting(k, true); };
+const DEC10_DONE = async () => { for (const k of ['goalSync_dailyPt_2026_12_10', 'tplSync_legsAHipIR_2026_12', 'tplSync_armBTricepPair_2026_12', 'tplSync_armBForearmPick_2026_12', 'tplSync_abStirPot_2026_12', 'daySync_4amCutoff_2026_12_15', 'goalSync_dailyPt_2026_12_18', 'goalSync_mobility_2026_12_18', 'tplSync_shoulderDec18_2026_12']) await setSetting(k, true); };
 import { migrateNewTemplates } from '../migrate-data.js';
 
 beforeEach(async () => {
   globalThis.indexedDB = new IDBFactory();
   _resetForTest();
   await initDB();
+  // The Dec-18 patches are tested on their own at the end of this file.
+  for (const k of DEC18_KEYS) await setSetting(k, true);
 });
+const DEC18_KEYS = ['goalSync_dailyPt_2026_12_18', 'goalSync_mobility_2026_12_18', 'tplSync_shoulderDec18_2026_12'];
 
 test('pulldown rotation: patches Arm A pulldown into a 3-grip auto rotation, preserves other slots', async () => {
   await addTemplate({ id: 'tpl-arm-a', name: 'Arm A', bodyPartGroup: 'arms', exercises: [
@@ -280,7 +283,7 @@ test('arm B: lateral raises 6/side → 3/side, but an in-app number is left alon
   await migrateNewTemplates();
   expect((await getTemplate('tpl-arm-b')).exercises[0].defaultSets).toBe(3);
 
-  globalThis.indexedDB = new IDBFactory(); _resetForTest(); await initDB();
+  globalThis.indexedDB = new IDBFactory(); _resetForTest(); await initDB(); for (const k of DEC18_KEYS) await setSetting(k, true);
   await addTemplate({ id: 'tpl-arm-b', name: 'Arm B', bodyPartGroup: 'arms', exercises: [
     { exerciseId: 'ex-single-arm-lateral-raises', defaultSets: 4, targetReps: 12, order: 0 },
   ] });
@@ -388,4 +391,39 @@ test('daily PT goal: not added on a device without the Thrower template', async 
   await REWORK_DONE();
   await migrateNewTemplates();
   expect((await getSetting('goals')) || []).toEqual([]);
+});
+
+test('Dec 18: PT rework + mobility goal + shoulder template patches, once', async () => {
+  for (const k of DEC18_KEYS) await setSetting(k, false);
+  await REWORK_DONE(); await DEC10_DONE();
+  for (const k of DEC18_KEYS) await setSetting(k, false);
+  await setSetting('goals', [{ id: 'goal-daily-pt', title: 'Daily PT', target: 2, unit: '', items: [
+    { id: 'pt-1', title: 'Seated hip rotations', detail: '', group: 'Adductor rehab' },
+    { id: 'pt-10', title: 'Band row to external rotation to press', detail: '', group: 'T-spine and pecs' },
+  ] }]);
+  await addTemplate({ id: 'tpl-arm-a', name: 'Arm A', bodyPartGroup: 'arms', exercises: [
+    { exerciseId: 'ex-cg-lat-pulldown', variantIds: ['ex-cg-lat-pulldown', 'ex-mn-lat-pulldown'], variantMode: 'auto', order: 0 },
+    { exerciseId: 'ex-hammer-curls', order: 1 },
+  ] });
+  await addTemplate({ id: 'tpl-arm-b', name: 'Arm B', bodyPartGroup: 'arms', exercises: [
+    { exerciseId: 'ex-half-kneeling-landmine-press', order: 0 },
+    { exerciseId: 'ex-dead-bug', variantIds: ['ex-dead-bug', 'ex-stir-the-pot'], variantMode: 'auto', order: 1 },
+  ] });
+  await addTemplate({ id: 'tpl-legs-b', name: 'Legs B', bodyPartGroup: 'legs', exercises: [
+    { exerciseId: 'ex-pallof-press', order: 0 }, { exerciseId: 'ex-back-extensions', order: 1 },
+  ] });
+  await migrateNewTemplates();
+  await migrateNewTemplates();
+  const goals = await getSetting('goals');
+  expect(goals.map(g => g.id)).toEqual(['goal-daily-pt', 'goal-mobility']);
+  expect(goals[0].doneMin).toBe(3);
+  expect(goals[0].items.find(it => it.title === 'Seated hip rotations').id).toBe('pt-1');
+  expect((await getTemplate('tpl-arm-a')).exercises.map(e => e.exerciseId)).toEqual(['ex-cg-lat-pulldown', 'ex-bottoms-up-kb-arnold-press', 'ex-hammer-curls']);
+  const armB = (await getTemplate('tpl-arm-b')).exercises;
+  expect(armB.map(e => e.exerciseId)).toEqual(['ex-foam-roller-wall-slide', 'ex-swiss-ball-wall-press', 'ex-half-kneeling-landmine-press', 'ex-dead-bug']);
+  expect(armB[3].variantIds).toBeUndefined();
+  const legsB = (await getTemplate('tpl-legs-b')).exercises;
+  expect(legsB.map(e => e.exerciseId)).toEqual(['ex-pallof-press', 'ex-cable-wood-chop', 'ex-cable-reverse-wood-chop', 'ex-back-extensions']);
+  expect(legsB[1].supersetId).toBe('ss-legsb-chops');
+  expect((await getExercise('ex-thread-the-needle')).name).toBe('Banded Thread the Needle with Sky Rotation');
 });

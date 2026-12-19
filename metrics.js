@@ -343,9 +343,71 @@ export function parseChecklist(text, prevItems = [], makeId = () => crypto.rando
     let id = byTitle.get(title.toLowerCase());
     if (!id || used.has(id)) id = makeId();
     used.add(id);
-    items.push({ id, title, detail, group });
+    // Keep fields the text box cannot show (priority, exercise links) on an unchanged item.
+    const prev = prevItems.find(it => it.id === id) || {};
+    items.push({ ...prev, id, title, detail, group });
   }
   return items;
+}
+
+// ── Checklist "done" rules (Dec 2026) ─────────────────────────────────────────
+// A checklist goal may carry `requiredGroups` (every item in those groups must be
+// ticked) and `doneMin` (how many of the other items are also needed). Without them,
+// the day is done when every item is ticked. The day's goalLog value is a CREDIT:
+// the target when the day is done, otherwise at most target-1, so streaks and history
+// read "done" / "not done" with no partial credit.
+const isReq = (g, it) => Array.isArray(g.requiredGroups) && g.requiredGroups.includes(it.group || '');
+export function checklistTarget(g) {
+  const items = (g && g.items) || [];
+  if (g == null || g.doneMin == null) return items.length;
+  const req = items.filter(it => isReq(g, it)).length;
+  return req + Math.min(g.doneMin, items.length - req);
+}
+export function checklistStatus(g, tickedIds = []) {
+  const items = (g && g.items) || [];
+  const on = new Set(tickedIds);
+  const req = items.filter(it => isReq(g, it));
+  const opt = items.filter(it => !isReq(g, it));
+  const reqDone = req.filter(it => on.has(it.id)).length;
+  const optDone = opt.filter(it => on.has(it.id)).length;
+  const optNeed = g && g.doneMin != null ? Math.min(g.doneMin, opt.length) : opt.length;
+  const done = items.length > 0 && reqDone === req.length && optDone >= optNeed;
+  return { reqDone, reqTotal: req.length, optDone, optNeed, ticked: reqDone + optDone, done };
+}
+export function checklistCredit(g, tickedIds = []) {
+  const target = checklistTarget(g);
+  const s = checklistStatus(g, tickedIds);
+  return s.done ? target : Math.min(s.ticked, Math.max(0, target - 1));
+}
+
+// Priority = how often an item should be done: daily (green), often (yellow),
+// sometimes (red, mostly gym-only). An item is "due" once it has gone this many days
+// without a tick, counted from its last tick or from when priorities were set.
+export const PRIORITY_DUE_DAYS = { daily: 2, often: 4, sometimes: 10 };
+export function dueItems(g, checksForGoal = {}, todayKey, since = null) {
+  const out = [];
+  const dayMs = 86400000;
+  const t = new Date(`${todayKey}T12:00:00`);
+  const dates = Object.keys(checksForGoal).filter(d => d <= todayKey).sort().reverse();
+  for (const it of (g && g.items) || []) {
+    const limit = PRIORITY_DUE_DAYS[it.priority];
+    if (!limit) continue;
+    const last = dates.find(d => (checksForGoal[d] || []).includes(it.id)) || null;
+    const from = last || since;
+    if (!from) continue;
+    const days = Math.round((t - new Date(`${from}T12:00:00`)) / dayMs);
+    if (days >= limit) out.push({ id: it.id, title: it.title, priority: it.priority, days, never: !last });
+  }
+  return out.sort((a, b) => b.days / PRIORITY_DUE_DAYS[b.priority] - a.days / PRIORITY_DUE_DAYS[a.priority]);
+}
+
+// Which checklist items a finished workout covers: an item with `exerciseIds` is ticked
+// when the session has one of those exercises with at least one logged set.
+export function itemsCoveredBySession(g, session) {
+  const did = new Set(((session && session.exercises) || [])
+    .filter(ex => (ex.sets || []).some(s => s.done || s.weight != null || s.reps != null || s.seconds != null))
+    .map(ex => ex.exerciseId));
+  return ((g && g.items) || []).filter(it => (it.exerciseIds || []).some(id => did.has(id))).map(it => it.id);
 }
 export function checklistText(items = []) {
   const lines = [];

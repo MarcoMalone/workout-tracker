@@ -242,12 +242,13 @@ export async function setGoalProgress(goalId, dateStr, count) {
 export async function getGoalChecks() {
   return (await getSetting('goalChecks')) || {};
 }
-export async function setGoalChecked(goalId, dateStr, itemIds) {
+// `credit` is the day's goalLog value (see checklistCredit in metrics.js); it defaults to the tick count.
+export async function setGoalChecked(goalId, dateStr, itemIds, credit = itemIds.length) {
   const all = await getGoalChecks();
   const g = all[goalId] || (all[goalId] = {});
   if (itemIds.length) g[dateStr] = itemIds; else delete g[dateStr];
   await setSetting('goalChecks', all);
-  return setGoalProgress(goalId, dateStr, itemIds.length);
+  return setGoalProgress(goalId, dateStr, credit);
 }
 
 // ─── Pain / body map ──────────────────────────────────────────────────────────

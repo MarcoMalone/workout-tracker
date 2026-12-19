@@ -1,6 +1,6 @@
 import { addExercise, getExercise, addTemplate, getTemplate, deleteTemplate, getSetting, setSetting, getAllSessions, saveSession } from './db.js';
-import { DAY_START_HOUR } from './appday.js';
-import { rescaleChecklistLog } from './metrics.js';
+import { DAY_START_HOUR, appDayKey } from './appday.js';
+import { rescaleChecklistLog, checklistTarget, checklistCredit } from './metrics.js';
 
 const MIGRATE_V = 6;
 
@@ -24,7 +24,7 @@ const ALL_EXERCISES = [
   { id: 'ex-cable-speed-rotation', name: 'Explosive Cable Rotation', bodyPartGroup: 'core', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Do this FIRST, while fresh. Stand side-on to the stack in your hitting/throwing stance, handle at chest height, arms long. Load into the back hip, then turn through as FAST as you can, hips first. Light weight: speed is the point. Slow return. End the set when you slow down.' },
   { id: 'ex-half-kneeling-cable-lift', name: 'Half-Kneeling Cable Lift', bodyPartGroup: 'core', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Rope on the LOW pulley. Kneel side-on, knee nearest the stack up. Pull from the near hip up and across past the far shoulder, turning through the upper back while hips stay square. Controlled, both directions.' },
   // Marco's daily PT drills (Nov 2026): T-spine rotation + cuff/scap stability. Library only, in no template.
-  { id: 'ex-thread-the-needle', name: 'Thread the Needle (T-Spine)', bodyPartGroup: 'core', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: true, isBodyweight: true, notes: 'From PT. On all fours. Slide one arm under your body and through to the far side, then bring it back, put that hand behind your head and open your chest to the ceiling. Go slowly and breathe out as you open. If you have a band, anchor it to the side and loop it around the working shoulder, as in PT.' },
+  { id: 'ex-thread-the-needle', name: 'Banded Thread the Needle with Sky Rotation', bodyPartGroup: 'core', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: true, isBodyweight: true, notes: 'From PT. On all fours. Slide one arm under your body and through to the far side, then bring it back, put that hand behind your head and open your chest to the ceiling. Go slowly and breathe out as you open. If you have a band, anchor it to the side and loop it around the working shoulder, as in PT.' },
   { id: 'ex-row-er-press', name: 'Row to External Rotation to Press', bodyPartGroup: 'arms', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Shoulder stabilizer, from PT. Face the stack, pulley at chest height, LIGHT weight (a band works too). 1) Row with the elbow at shoulder height. 2) Rotate the forearm up until the fist points at the ceiling. 3) Press straight up. Then reverse each step slowly. The elbow never drops below the shoulder. You should feel the back of the shoulder, not the front.' },
   { id: 'ex-bottoms-up-kb-press', name: 'Bottoms-Up KB Press', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Shoulder/cuff stability — kettlebell inverted, grip tight.' },
   // Same id as the old "Semi-Pronated DB Curls" so history/PRs carry over — Marco does
@@ -89,6 +89,18 @@ const ALL_EXERCISES = [
   { id: 'ex-landmine-rotation', name: 'Landmine Rotation', bodyPartGroup: 'core', equipment: 'barbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: '' },
   // Rotates with Cable Crunch (Arm A) and Dead Bug (Arm B), auto-advancing each session.
   { id: 'ex-stir-the-pot', name: 'Stir the Pot (Stability Ball)', bodyPartGroup: 'core', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: 'Big squishy stability (Swiss) ball. Forearms on the ball, plank on your toes, body in one straight line, ribs down, glutes tight. Draw small circles with your forearms: half the reps one way, then the other. Hips stay still; make the circles smaller before you let the low back sag. Hits the lower abs hard: start with small circles.' },
+  // ── Dec 18 2026: Marco's shoulder/forearm PT, plus chops ──
+  { id: 'ex-overcoming-iso-er-ir', name: 'Overcoming Isometrics, ER and IR (Wall)', bodyPartGroup: 'arms', equipment: 'bodyweight', machineId: null, unit: 'seconds', isTimed: true, isUnilateral: true, isBodyweight: true, notes: 'Elbow at your side, bent 90. Push the back of the hand into the wall (external rotation) as hard as you can for 10 sec, rest, 10 times. Then the palm side (internal rotation), 10 times.' },
+  { id: 'ex-wrist-pronation-db', name: 'Wrist Pronation on Table (Dumbbell)', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Forearm on a table, 5 lb dumbbell (5-10 lb). Turn the palm down to the end of your range and hold 10 sec, then back. 2 sets.' },
+  { id: 'ex-brachioradialis-iso', name: 'Brachioradialis Isometric Holds', bodyPartGroup: 'arms', equipment: 'bodyweight', machineId: null, unit: 'seconds', isTimed: true, isUnilateral: true, isBodyweight: true, notes: 'Two holds, 3 x 30 sec each at 50-70% effort: (1) hammer grip (thumb up), elbow at 90, push up into your other hand or under a table and do not let it move; (2) forearm on a table holding a hammer or a dumbbell by one end, hold it turned partway palm-down. Pain no more than 3/10 and no worse the next day. New: check with your PT.' },
+  { id: 'ex-wall-y-band', name: 'Wall Y with Band at Wrists', bodyPartGroup: 'arms', equipment: 'band', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: 'Band around the wrists, hands above the head on the wall. Pull the shoulder blades back and up to lift the arms higher into a Y, keeping tension out against the band. No shrug, ribs down.' },
+  { id: 'ex-bottoms-up-kb-arnold-press', name: 'Standing Bottoms-Up KB Arnold Press', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Kettlebell upside down, crush the handle. Start palm facing you at the shoulder, turn out as you press up. Light bell; the wobble is the point (cuff and shoulder blade stability). Stand tall, ribs down. Shoulder-friendly replacement for machine pressing.' },
+  { id: 'ex-foam-roller-wall-slide', name: 'Foam Roller Wall Slides (Band at Wrists)', bodyPartGroup: 'arms', equipment: 'band', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: 'Forearms on a foam roller on the wall, band around the wrists, wrists over elbows. Push into the wall by spreading the shoulder blades and press out against the band. Roll up, shoulder blades up and around, no shrug. At the top lift the forearms off the wall 1-2 sec without arching. Lower slowly.' },
+  { id: 'ex-swiss-ball-wall-press', name: 'Half-Kneeling Swiss Ball Wall Press (ER)', bodyPartGroup: 'arms', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: true, isBodyweight: true, notes: 'Half kneeling, Swiss ball against the wall under your hand, shoulder turned out (thumb pointing back). Press into the ball and roll it up the wall, lifting it a little, shoulder blade up and around. Ribs down, squeeze the glute of the down knee. Lower slowly.' },
+  { id: 'ex-supraspinatus-floor-clocks', name: 'Supraspinatus Floor Clocks (Sliders)', bodyPartGroup: 'arms', equipment: 'band', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: 'Hands on sliders with a band between them. Push the floor away and keep the shoulder blades flat while the hands trace the clock. Slow. Needs sliders (gym).' },
+  { id: 'ex-cable-wood-chop', name: 'Cable Wood Chop (High to Low)', bodyPartGroup: 'core', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Rope or handle on the HIGH pulley, side-on. Pull down and across to the far hip, turning through the trunk with the arms long. Hold 2 sec at the end, exhale, slow back.' },
+  { id: 'ex-cable-reverse-wood-chop', name: 'Cable Reverse Wood Chop (Low to High)', bodyPartGroup: 'core', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Handle on the LOW pulley, side-on. Pull up and across past the far shoulder. Hips stay quiet, the turn comes from the trunk. Hold 2 sec at the top, slow back.' },
+  { id: 'ex-hip-swivels', name: 'Hip Swivels (Hip-Shoulder Separation)', bodyPartGroup: 'legs', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: 'Athletic stance, arms crossed or a bat across the shoulders. Shoulders stay square to the front while the hips turn back and forth. Turn from the hips, not the knees. Smooth first, then faster.' },
   { id: 'ex-ab-wheel-rollout', name: 'Ab Wheel Rollout', bodyPartGroup: 'core', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: '' },
   // Loaded / dynamic core block — concentrated on Legs C (the "real" core day).
   { id: 'ex-weighted-side-plank-hip-drops', name: 'Weighted Side Plank Hip Drops', bodyPartGroup: 'core', equipment: 'plate', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: '45 lb; reps ALAP-style (as long as possible)' },
@@ -378,6 +390,9 @@ export async function migrateNewTemplates() {
   await ensureArmBForearmPick();
   await ensureAbStirPotRotation();
   await ensureLateNightDays();
+  await ensureDailyPtDec18();
+  await ensureMobilityGoal();
+  await ensureShoulderDec18();
 }
 
 // One-time (1.7.47): Marco's daily PT as ONE checklist goal on the Log home. A day counts
@@ -922,4 +937,145 @@ async function ensureLateNightDays(now = new Date()) {
     }
   }
   await setSetting(LATE_NIGHT_KEY, true);
+}
+
+// ── Dec 18 2026: Marco's PT rework ──────────────────────────────────────────────
+// Legs (Adductor rehab) is every item, every day. The shoulder and arm list is one
+// section sorted by priority (green every day, yellow most days, red when you can,
+// mostly gym-only). Daily PT is DONE with every leg item plus 3 shoulder/arm items:
+// no partial credit. Items link to library exercises so a logged workout ticks them.
+const PT_REQUIRED_GROUP = 'Adductor rehab';
+const PT_SHOULDER_GROUP = 'Shoulder and arm';
+// [was (old title, to keep its id and today's tick), group, title, detail, priority, exerciseIds]
+export const PT_DEC18_SPEC = [
+  ['Seated hip rotations', PT_REQUIRED_GROUP, 'Seated hip rotations', '2×12', null, ['ex-seated-hip-rotations']],
+  ['Copenhagens with active adduction', PT_REQUIRED_GROUP, 'Copenhagens with active adduction', '3×10', null, ['ex-copenhagen-adduction']],
+  ['Kneeling hip adductor stretch', PT_REQUIRED_GROUP, 'Kneeling hip adductor stretch', '2×30 sec', null, ['ex-kneeling-hip-flexor-stretch']],
+  ['Thomas hip flexor stretch', PT_REQUIRED_GROUP, 'Thomas hip flexor stretch', '2×30 sec', null, []],
+  ['Pigeon stretch', PT_REQUIRED_GROUP, 'Pigeon stretch', PIGEON_DETAIL, null, ['ex-modified-pigeon']],
+  [null, PT_SHOULDER_GROUP, 'Overcoming isometrics, ER and IR', '10 × 10 sec each way, all-out into the wall', 'daily', ['ex-overcoming-iso-er-ir']],
+  ['Band row to external rotation to press', PT_SHOULDER_GROUP, 'Band row to external rotation to press', ROW_ER_DETAIL, 'daily', ['ex-row-er-press']],
+  ['Wrist pronation on table', PT_SHOULDER_GROUP, 'Wrist pronation on table', '5 lb dumbbell, turn palm down to end range, 10 sec holds, 2 sets', 'daily', ['ex-wrist-pronation-db']],
+  [null, PT_SHOULDER_GROUP, 'Brachioradialis holds', 'Hammer-grip hold + pronation hold, 3 × 30 sec each at 50-70%. New: check with your PT', 'daily', ['ex-brachioradialis-iso']],
+  ['Banded thread the needle', PT_SHOULDER_GROUP, 'Banded thread the needle with sky rotation', '3×10 each side', 'often', ['ex-thread-the-needle']],
+  ['Postural foam roll', PT_SHOULDER_GROUP, 'Postural ball series', 'On a Bosu or med ball: pec flys, opposite-arm reaches, snow angels (3 lb)', 'often', []],
+  [null, PT_SHOULDER_GROUP, 'Wall Y with band at wrists', '2×10', 'often', ['ex-wall-y-band']],
+  [null, PT_SHOULDER_GROUP, 'Bottoms-up KB Arnold press', '3×10 each arm (also on Arm A)', 'often', ['ex-bottoms-up-kb-arnold-press', 'ex-bottoms-up-kb-press']],
+  [null, PT_SHOULDER_GROUP, 'Foam roller wall slides, band at wrists', 'Gym. 2×8 with a lift-off at the top (also opens Arm B)', 'sometimes', ['ex-foam-roller-wall-slide']],
+  [null, PT_SHOULDER_GROUP, 'Half-kneeling Swiss ball wall press', 'Gym. 2×8 each arm (also on Arm B)', 'sometimes', ['ex-swiss-ball-wall-press']],
+  [null, PT_SHOULDER_GROUP, 'Supraspinatus floor clocks', 'Gym, needs sliders. 3×6', 'sometimes', ['ex-supraspinatus-floor-clocks']],
+  ['Radial nerve glides', PT_SHOULDER_GROUP, 'Radial nerve glides', '3×10, once in a while', 'sometimes', []],
+];
+export const PT_DONE_MIN = 3;
+export function applyPtDec18(goal, today) {
+  const old = goal.items || [];
+  const byTitle = new Map(old.map(it => [String(it.title).toLowerCase(), it]));
+  const used = new Set(old.map(it => it.id));
+  let n = 0;
+  const freshId = () => { do { n++; } while (used.has(`pt-${n}`)); used.add(`pt-${n}`); return `pt-${n}`; };
+  const taken = new Set();
+  const items = PT_DEC18_SPEC.map(([was, group, title, detail, priority, exerciseIds]) => {
+    const prev = was ? byTitle.get(was.toLowerCase()) : null;
+    const id = prev && !taken.has(prev.id) ? prev.id : freshId();
+    taken.add(id);
+    return { id, title, detail, group, ...(priority ? { priority } : {}), exerciseIds: exerciseIds.slice() };
+  });
+  const next = { ...goal, items, requiredGroups: [PT_REQUIRED_GROUP], doneMin: PT_DONE_MIN, prioritySince: today };
+  next.target = checklistTarget(next);
+  return next;
+}
+const PT_DEC18_KEY = 'goalSync_dailyPt_2026_12_18';
+async function ensureDailyPtDec18() {
+  if (await getSetting(PT_DEC18_KEY)) return;
+  const goals = (await getSetting('goals')) || [];
+  const gi = goals.findIndex(g => g.id === 'goal-daily-pt');
+  if (gi !== -1 && Array.isArray(goals[gi].items) && goals[gi].items.length) {
+    const today = appDayKey();
+    const before = goals[gi];
+    const oldTarget = before.items.length;
+    const after = applyPtDec18(before, today);
+    goals[gi] = after;
+    await setSetting('goals', goals);
+    const log = (await getSetting('goalLog')) || {};
+    log[after.id] = rescaleChecklistLog(log[after.id] || {}, oldTarget, after.target);
+    const checks = (await getSetting('goalChecks')) || {};
+    const ids = new Set(after.items.map(it => it.id));
+    const todays = ((checks[after.id] || {})[today] || []).filter(id => ids.has(id));
+    if (todays.length) {
+      checks[after.id][today] = todays;
+      await setSetting('goalChecks', checks);
+      log[after.id][today] = checklistCredit(after, todays);
+    }
+    await setSetting('goalLog', log);
+  }
+  await setSetting(PT_DEC18_KEY, true);
+}
+
+// A daily mobility list (morning or night). Done with any 3 of the 4.
+export const MOBILITY_ITEMS = [
+  ['Hip swivels', 'Shoulders square, hips turn back and forth, 2×20', ['ex-hip-swivels']],
+  ['90/90 hip switches', '8-10 slow switches', []],
+  ['Open books', '8 per side', []],
+  ["World's greatest stretch", '4 per side', []],
+];
+const MOBILITY_KEY = 'goalSync_mobility_2026_12_18';
+async function ensureMobilityGoal() {
+  if (await getSetting(MOBILITY_KEY)) return;
+  const goals = (await getSetting('goals')) || [];
+  if (goals.some(g => g.id === 'goal-daily-pt') && !goals.some(g => g.id === 'goal-mobility')) {
+    const items = MOBILITY_ITEMS.map(([title, detail, exerciseIds], i) => ({ id: `mob-${i + 1}`, title, detail, group: '', exerciseIds }));
+    const g = { id: 'goal-mobility', title: 'Mobility (morning or night)', unit: '', items, doneMin: 3, createdAt: appDayKey() };
+    g.target = checklistTarget(g);
+    const pi = goals.findIndex(x => x.id === 'goal-daily-pt');
+    goals.splice(pi + 1, 0, g);
+    await setSetting('goals', goals);
+  }
+  await setSetting(MOBILITY_KEY, true);
+}
+
+// Templates (Dec 18): bottoms-up KB Arnold press on Arm A and Arm A (Thrower) right after
+// the pulldown; Arm B opens with foam roller wall slides then the Swiss ball wall press;
+// Stir the Pot leaves Arm B (the shoulder day) and stays on the Arm A days; Legs B gets a
+// chop + reverse chop pair after the Pallof press.
+async function insertAt(templateId, slot, where) {
+  const t = await getTemplate(templateId);
+  if (!t || !Array.isArray(t.exercises)) return false;
+  const ex = t.exercises.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  if (ex.some(e => e.exerciseId === slot.exerciseId)) return false;
+  const i = where(ex);
+  ex.splice(i < 0 ? ex.length : i, 0, slot);
+  ex.forEach((e, k) => { e.order = k; });
+  t.exercises = ex;
+  await addTemplate(t);
+  return true;
+}
+export function dropStirPot(exercises) {
+  let changed = false;
+  for (const s of exercises || []) {
+    if (Array.isArray(s.variantIds) && s.variantIds.includes('ex-stir-the-pot')) {
+      s.variantIds = s.variantIds.filter(id => id !== 'ex-stir-the-pot');
+      if (s.exerciseId === 'ex-stir-the-pot') s.exerciseId = s.variantIds[0];
+      if (s.variantIds.length < 2) { delete s.variantIds; delete s.variantMode; }
+      changed = true;
+    }
+  }
+  return changed;
+}
+const SHOULDER_DEC18_KEY = 'tplSync_shoulderDec18_2026_12';
+async function ensureShoulderDec18() {
+  if (await getSetting(SHOULDER_DEC18_KEY)) return;
+  const afterPulldown = ex => { const i = ex.findIndex(e => /lat-pulldown/.test(e.exerciseId)); return i === -1 ? 0 : i + 1; };
+  for (const id of ['tpl-arm-a', 'tpl-arm-a-thrower']) {
+    await insertAt(id, { exerciseId: 'ex-bottoms-up-kb-arnold-press', defaultSets: 3, targetReps: 8 }, afterPulldown);
+  }
+  await insertAt('tpl-arm-b', { exerciseId: 'ex-foam-roller-wall-slide', defaultSets: 2, targetReps: 8 }, () => 0);
+  await insertAt('tpl-arm-b', { exerciseId: 'ex-swiss-ball-wall-press', defaultSets: 2, targetReps: 8 }, () => 1);
+  const armB = await getTemplate('tpl-arm-b');
+  if (armB && dropStirPot(armB.exercises)) await addTemplate(armB);
+  const afterPallof = ex => { const i = ex.findIndex(e => e.exerciseId === 'ex-pallof-press'); return i === -1 ? -1 : i + 1; };
+  if (await insertAt('tpl-legs-b', { exerciseId: 'ex-cable-wood-chop', defaultSets: 2, targetReps: 8, supersetId: 'ss-legsb-chops' }, afterPallof)) {
+    await insertAt('tpl-legs-b', { exerciseId: 'ex-cable-reverse-wood-chop', defaultSets: 2, targetReps: 8, supersetId: 'ss-legsb-chops' },
+      ex => ex.findIndex(e => e.exerciseId === 'ex-cable-wood-chop') + 1);
+  }
+  await setSetting(SHOULDER_DEC18_KEY, true);
 }

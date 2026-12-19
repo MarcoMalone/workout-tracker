@@ -1,6 +1,6 @@
-import { getAllSessions, getRunLogs, getWalkLogs, getSetting, getReadiness, getGoals, saveGoals, getGoalLog, getPainLog, setPain, getExercises, addExercise, addTemplate, getTemplates } from './db.js';
+import { getAllSessions, getRunLogs, getWalkLogs, getSetting, getReadiness, getGoals, saveGoals, getGoalLog, getGoalChecks, getPainLog, setPain, getExercises, addExercise, addTemplate, getTemplates } from './db.js';
 import { buildPreWorkoutContext, buildPostWorkoutContext, callClaude, buildExportSummary, buildSessionSummary, buildGoalSuggestions, buildPrescribedWorkout, buildTemplateFromPrescription, buildCheckinBuildRequest } from './claude-api.js';
-import { readinessScore, computeACWR, painSummary } from './metrics.js';
+import { readinessScore, computeACWR, painSummary, checklistStatus, dueItems } from './metrics.js';
 import { icon } from './icons.js';
 import { toast, confirmSheet } from './ui-feedback.js';
 import { appNow } from './appday.js';
@@ -22,11 +22,12 @@ function readinessNoteFor(entry) {
 
 // The last few sessions across every body part, newest first, so a check-in
 // sees the whole picture instead of one area.
-export function recentAcrossParts(sessions, n = 6) {
+// Logged sessions are kept when a template is deleted, so one-off coach workouts stay in here.
+export function recentAcrossParts(sessions, n = 10) {
   return (sessions || []).slice(0, n);
 }
 
-export function goalsNoteFor(goals, log, today) {
+export function goalsNoteFor(goals, log, today, checks = {}) {
   const active = (goals || []).filter(g => g.title);
   if (!active.length) return '';
   const lines = active.map(g => {
@@ -41,9 +42,16 @@ export function goalsNoteFor(goals, log, today) {
       for (let i = 1; i <= 7; i++) {
         const day = new Date(d); day.setDate(d.getDate() - i);
         const n = byDay[localDateStr(day)] || 0;
-        week.push(n >= target ? 'full' : n > 0 ? 'partial' : 'missed');
+        week.push(n >= target ? 'done' : 'not done');
       }
       line += `; past 7 days (yesterday first): ${week.join(', ')}`;
+      const ticked = (checks[g.id] || {})[today] || [];
+      if (g.doneMin != null) {
+        const st = checklistStatus(g, ticked);
+        line += `. Done rule: every item in ${(g.requiredGroups || []).join(', ') || 'the list'} plus ${st.optNeed} others; today ${st.done ? 'done' : `required ${st.reqDone}/${st.reqTotal}, others ${st.optDone}/${st.optNeed}`}`;
+      }
+      const due = dueItems(g, checks[g.id] || {}, today, g.prioritySince || null);
+      if (due.length) line += `. Skipped lately (remind me): ${due.map(d => `${d.title} (${d.never ? 'not done yet' : `${d.days} days`}, ${d.priority})`).join('; ')}`;
     }
     return line;
   });
@@ -131,13 +139,13 @@ export async function renderCoachTab(el) {
     let statusNote = '';
     const advice = await runCoach(el, '#pre-ask-btn', '#pre-response', async () => {
       const today = localDateStr();
-      const [health, readiness, goals, goalLog, painLog, allSessions, runs, walks] = await Promise.all([
+      const [health, readiness, goals, goalLog, painLog, allSessions, runs, walks, goalChecks] = await Promise.all([
         getSetting('healthContext'), getReadiness(today), getGoals(), getGoalLog(), getPainLog(),
-        getAllSessions(200), getRunLogs(50), getWalkLogs(50)
+        getAllSessions(200), getRunLogs(50), getWalkLogs(50), getGoalChecks()
       ]);
       const acwr = computeACWR(allSessions, runs, walks);
       const acwrNote = acwr.hasBaseline ? `Training load (ACWR): ${acwr.ratio.toFixed(2)} — ${acwr.zone} (0.8-1.3 is the safe zone).` : '';
-      statusNote = [readinessNoteFor(readiness), acwrNote, painSummary(painLog), goalsNoteFor(goals, goalLog, today)].filter(Boolean).join('\n\n');
+      statusNote = [readinessNoteFor(readiness), acwrNote, painSummary(painLog), goalsNoteFor(goals, goalLog, today, goalChecks)].filter(Boolean).join('\n\n');
       return buildPreWorkoutContext(recentAcrossParts(allSessions), note, health, statusNote, runs.slice(0, 6));
     }, apiKey, 700); // room for the advice plus a session outline
     if (advice) {

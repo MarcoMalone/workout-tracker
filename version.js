@@ -1,10 +1,22 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.51';
+export const APP_VERSION = '1.7.52';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.52',
+    date: '2026-12-18',
+    items: [
+      'Daily PT is now done or not done: every Adductor rehab item plus any 3 shoulder and arm items. When you hit it, it says PT done for today.',
+      'Shoulder and arm PT is one list, colored by how often: green every day, yellow most days, red when you can (mostly gym). New: overcoming isometrics, brachioradialis holds, wall Y, bottoms-up KB Arnold press, foam roller wall slides, Swiss ball wall press, floor clocks. Pronation now uses a dumbbell with 10-sec holds.',
+      'A Due line names the PT you have been skipping and for how long. The coach sees it too.',
+      'PT done in the gym ticks itself: finish a workout with a PT exercise in it and its box is checked for that day.',
+      "New Mobility list (morning or night): hip swivels, 90/90 switches, open books, world's greatest stretch. Done with any 3.",
+      'Arm A days: bottoms-up KB Arnold press after the pulldown. Arm B opens with foam roller wall slides and the Swiss ball wall press. Stir the Pot is off Arm B (your shoulder day) and stays on Arm A. Legs B: wood chop and reverse wood chop pair after the Pallof.',
+    ],
+  },
   {
     v: '1.7.51',
     date: '2026-12-15',

@@ -187,6 +187,19 @@ button svg, .icon-inline, .set-num svg, span svg, b svg, p svg { vertical-align:
 .goal-cl-item.on .goal-cl-name { color: var(--text-3); text-decoration: line-through; }
 .goal-cl-hist { font-size: 12.5px; color: var(--text-3); margin: 12px 6px 2px; }
 .goal-cl-hist b { color: var(--text-2); }
+.goal-cl-req { font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--accent); margin-left: 6px; }
+.pri-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+.pri-dot.pri-daily { background: #34c77b; }
+.pri-dot.pri-often { background: #f2c230; }
+.pri-dot.pri-sometimes { background: #ef5350; }
+.goal-cl-item.pri-daily { border-left: 3px solid #34c77b; }
+.goal-cl-item.pri-often { border-left: 3px solid #f2c230; }
+.goal-cl-item.pri-sometimes { border-left: 3px solid #ef5350; }
+.goal-cl-legend { font-size: 12px; color: var(--text-3); margin: 8px 6px 0; }
+.goal-cl-due { font-size: 13px; color: var(--text-2); margin: 8px 6px 4px; line-height: 1.5; }
+.goal-cl-due .pri-daily { color: #34c77b; font-weight: 700; } .goal-cl-due .pri-often { color: #f2c230; font-weight: 700; } .goal-cl-due .pri-sometimes { color: #ef5350; font-weight: 700; }
+.goal-cl-body-closed { padding-top: 0; }
+.goal-cl-donemsg { font-size: 14px; font-weight: 700; color: #34c77b; margin: 8px 6px 4px; }
 .goal-cl-hist b.warn { color: var(--warning, #e0a030); }
 .goal-cl-edit { background: none; border: 0; color: var(--text-3); font-size: 12.5px; font-weight: 700; text-decoration: underline; padding: 10px 6px 2px; cursor: pointer; }
 .goal-items-input { min-height: 84px; resize: vertical; font-size: 14px; line-height: 1.5; }
