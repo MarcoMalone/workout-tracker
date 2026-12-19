@@ -1,10 +1,20 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.52';
+export const APP_VERSION = '1.7.53';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.53',
+    date: '2026-12-18',
+    items: [
+      'Pitching days, listed first: Arm A (Pitching) (the old Thrower day, now with incline slow-eccentric hammer curls), Arm B (Pitching), Legs A (Pitching) and Legs B (Pitching). No machine or barbell overhead pressing. Your regular days are unchanged.',
+      'Cardio: tap “+ Add cardio” under the exercises during a workout, or open the workout in History afterwards. Pick the machine, enter minutes (level, distance and calories are optional). Those minutes come off the lifting time and show on their own line.',
+      "PT colors now use the app's volt green: brightest = every day, faded = when you can. Skipped items in the Due line show in red.",
+      'Arm B (Pitching): incline Y-T raises, plus lateral raises as an optional 2 sets.',
+    ],
+  },
   {
     v: '1.7.52',
     date: '2026-12-18',

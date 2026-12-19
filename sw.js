@@ -1,4 +1,4 @@
-const CACHE = 'workout-v118';
+const CACHE = 'workout-v119';
 // Exercise reference photos: cached one by one as they are fetched, and kept across app
 // updates (not in PRECACHE, not wiped on activate). Must match PHOTO_CACHE in exercise-photos.js.
 const PHOTO_CACHE = 'workout-photos-v1';
@@ -11,7 +11,7 @@ const PRECACHE = [
   'ui-coach.js', 'ui-settings.js', 'ui-help.js', 'claude-api.js',
   'template-import.js',
   'haptics.js', 'wakelock.js', 'help.js', 'ui-feedback.js', 'version.js', 'whatsnew.js', 'supersets.js',
-  'onboarding.js', 'appday.js', 'metrics.js', 'seed-data.js', 'migrate-data.js', 'rotation.js', 'variations.js', 'template-reorder.js', 'reorder-drag.js', 'icons.js', 'exercise-photos.js', 'ui-exercise-photo.js', 'strava-client.js', 'strava.js', 'ui-strava.js', 'ui-run-detail.js', 'manifest.json',
+  'onboarding.js', 'appday.js', 'cardio.js', 'metrics.js', 'seed-data.js', 'migrate-data.js', 'rotation.js', 'variations.js', 'template-reorder.js', 'reorder-drag.js', 'icons.js', 'exercise-photos.js', 'ui-exercise-photo.js', 'strava-client.js', 'strava.js', 'ui-strava.js', 'ui-run-detail.js', 'manifest.json',
   'vendor/idb.js', 'vendor/anthropic-sdk.js',
   'icons/icon-192.png', 'icons/icon-512.png',
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js'

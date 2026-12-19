@@ -12,6 +12,7 @@ import { enableReorderDrag } from './reorder-drag.js';
 import { icon } from './icons.js';
 import { mountReferencePhoto } from './ui-exercise-photo.js';
 import { appNow, DAY_START_HOUR } from './appday.js';
+import { cardioBlockHTML, wireCardioBlock } from './cardio.js';
 export { groupExercises, roundSlots, leaveSuperset };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -295,6 +296,9 @@ export async function renderLogTab(el) {
   const [templates, recent, runs, walks, todayReadiness, painLog] = await Promise.all([
     getTemplates(), getAllSessions(200), getRunLogs(60), getWalkLogs(60), getReadiness(localDateStr()), getPainLog()
   ]);
+  // Pitching days are the priority right now (Marco, 2026-12-18): list them first.
+  const isPitch = t => /\(Pitching\)/.test(t.name || "") ? 1 : 0;
+  templates.sort((a, b) => isPitch(b) - isPitch(a));
   const status = todayStatus({
     readiness: todayReadiness ? readinessScore(todayReadiness) : null,
     acwr: computeACWR(recent, runs, walks),
@@ -447,7 +451,7 @@ function checklistRowHTML(g, log, checks, today) {
   const dueLine = due.length
     ? `<p class="goal-cl-due">Due: ${due.slice(0, 4).map(d => `<span class="pri-${d.priority}">${esc(d.title)}</span> (${d.never ? 'not yet' : `${d.days} days`})`).join(', ')}</p>` : '';
   const hasPri = g.items.some(it => it.priority);
-  const legend = hasPri ? `<p class="goal-cl-legend"><span class="pri-dot pri-daily"></span>every day <span class="pri-dot pri-often"></span>most days <span class="pri-dot pri-sometimes"></span>when you can</p>` : '';
+  const legend = hasPri ? `<p class="goal-cl-legend">Brightest first: <span class="pri-dot pri-daily"></span>every day <span class="pri-dot pri-often"></span>most days <span class="pri-dot pri-sometimes"></span>when you can</p>` : '';
   let group = null;
   const items = g.items.map(it => {
     let head = '';
@@ -738,6 +742,7 @@ async function renderActiveSession(el) {
         <button class="btn btn-ghost" id="add-exercise-btn" style="flex:1">+ Add Exercise</button>
         ${activeSession.exercises.length > 1 ? `<button class="btn btn-ghost" id="reorder-session-btn" style="flex:1">${icon('reorder', 16)} Reorder</button>` : ''}
       </div>
+      <div id="session-cardio" style="margin-top:16px"></div>
       <div style="margin-top:16px">
         <p class="section-title" style="margin-bottom:6px">Session Notes</p>
         <textarea class="input" id="session-notes-during" rows="3" placeholder="Jot notes, observations, or anything to remember…" style="width:100%;box-sizing:border-box">${esc(activeSession.sessionNotes || '')}</textarea>
@@ -798,6 +803,7 @@ async function renderActiveSession(el) {
     }
   }
   el.querySelector('#finish-btn').addEventListener('click', () => showPostChecklist(el));
+  renderSessionCardio(el);
   el.querySelector('#sticky-finish-btn').addEventListener('click', () => showPostChecklist(el));
   el.querySelector('#peek-home-btn')?.addEventListener('click', async () => {
     persistActiveSession();
@@ -2235,7 +2241,6 @@ async function showAddExerciseModal(el, cardsEl) {
         ${seg('load', [['weighted', 'Weighted'], ['bodyweight', 'Bodyweight']])}
         <label class="cx-label">Measured by</label>
         ${seg('measure', [['reps', 'Sets and reps'], ['time', 'Time (hold)']])}
-        <p class="settings-hint" style="margin-top:8px">Cardio (duration, distance, level, calories) is coming next.</p>
       </div>
       <button class="btn btn-primary btn-full" id="cx-save" style="margin-top:12px">Create and add</button>
       <button class="btn btn-ghost btn-full" id="cx-back" style="margin-top:8px">Back</button>`;
@@ -2416,4 +2421,16 @@ export async function tickChecklistsFromSession(session) {
       toast(`${g.title}: ticked ${cur.size - before} from this workout`);
     }
   } catch (err) { console.warn('checklist auto-tick failed', err); }
+}
+
+// Cardio in the active workout: its own block under the exercises, re-rendered alone.
+function renderSessionCardio(el) {
+  const box = el.querySelector('#session-cardio');
+  if (!box || !activeSession) return;
+  box.innerHTML = cardioBlockHTML(activeSession);
+  wireCardioBlock(box, activeSession, async list => {
+    activeSession.cardio = list;
+    persistActiveSession();
+    renderSessionCardio(el);
+  });
 }

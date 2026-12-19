@@ -17,7 +17,7 @@ beforeEach(async () => {
   // The Dec-18 patches are tested on their own at the end of this file.
   for (const k of DEC18_KEYS) await setSetting(k, true);
 });
-const DEC18_KEYS = ['goalSync_dailyPt_2026_12_18', 'goalSync_mobility_2026_12_18', 'tplSync_shoulderDec18_2026_12'];
+const DEC18_KEYS = ['goalSync_dailyPt_2026_12_18', 'goalSync_mobility_2026_12_18', 'tplSync_shoulderDec18_2026_12', 'tplSync_pitching_2026_12_18'];
 
 test('pulldown rotation: patches Arm A pulldown into a 3-grip auto rotation, preserves other slots', async () => {
   await addTemplate({ id: 'tpl-arm-a', name: 'Arm A', bodyPartGroup: 'arms', exercises: [
@@ -426,4 +426,21 @@ test('Dec 18: PT rework + mobility goal + shoulder template patches, once', asyn
   expect(legsB.map(e => e.exerciseId)).toEqual(['ex-pallof-press', 'ex-cable-wood-chop', 'ex-cable-reverse-wood-chop', 'ex-back-extensions']);
   expect(legsB[1].supersetId).toBe('ss-legsb-chops');
   expect((await getExercise('ex-thread-the-needle')).name).toBe('Banded Thread the Needle with Sky Rotation');
+});
+
+test('Dec 18 pitching: renames the thrower day and adds Arm B / Legs A / Legs B (Pitching), regular days untouched', async () => {
+  await REWORK_DONE(); await DEC10_DONE();
+  await setSetting('tplSync_pitching_2026_12_18', false);
+  await addTemplate({ id: 'tpl-arm-a-thrower', name: 'Arm A (Thrower)', bodyPartGroup: 'arms', exercises: [
+    { exerciseId: 'ex-semi-pronated-db-curls', order: 0 }, { exerciseId: 'ex-hammer-curls', optional: true, order: 1 },
+  ] });
+  await addTemplate({ id: 'tpl-arm-b', name: 'Arm B', bodyPartGroup: 'arms', exercises: [{ exerciseId: 'ex-db-bench', order: 0 }] });
+  await migrateNewTemplates();
+  expect((await getTemplate('tpl-arm-a-thrower')).name).toBe('Arm A (Pitching)');
+  for (const id of ['tpl-arm-b-pitching', 'tpl-legs-a-pitching', 'tpl-legs-b-pitching']) {
+    const tpl = await getTemplate(id);
+    expect(tpl.name).toMatch(/\(Pitching\)$/);
+    for (const e of tpl.exercises) expect(await getExercise(e.exerciseId)).toBeTruthy();
+  }
+  expect((await getTemplate('tpl-arm-b')).exercises.map(e => e.exerciseId)).toEqual(['ex-db-bench']);
 });

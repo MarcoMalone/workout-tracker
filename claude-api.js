@@ -1,5 +1,6 @@
 // claude-api.js
 import Anthropic from './vendor/anthropic-sdk.js';
+import { cardioLine, liftingMinutes, cardioMinutes } from './cardio.js';
 
 const SYSTEM_BASE = `You are a personal fitness coach. Priority order: (1) injury prevention — flag anything that risks aggravating a known issue; (2) keeping the athlete active, strong, and progressing. Be direct and specific: reference actual exercises, weights, and trends from the logged data. No generic advice, no disclaimers. Keep responses under 200 words — this is read on a phone.`;
 
@@ -15,6 +16,9 @@ export function buildSessionSummary(session) {
     const notePart = ex.notes ? ` — note: ${ex.notes}` : '';
     lines.push(`  ${ex.exerciseName}: ${setStrs.join(', ')}${notePart}`);
   }
+  for (const c of session.cardio || []) lines.push(`  Cardio: ${cardioLine(c)}`);
+  const lift = liftingMinutes(session);
+  if (lift != null && (session.cardio || []).length) lines.push(`  Time: ${lift} min lifting + ${Math.round(cardioMinutes(session))} min cardio`);
   if (session.sessionNotes) lines.push(`  Session notes: "${session.sessionNotes}"`);
   return lines.join('\n');
 }

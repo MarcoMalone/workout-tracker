@@ -101,6 +101,17 @@ const ALL_EXERCISES = [
   { id: 'ex-cable-wood-chop', name: 'Cable Wood Chop (High to Low)', bodyPartGroup: 'core', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Rope or handle on the HIGH pulley, side-on. Pull down and across to the far hip, turning through the trunk with the arms long. Hold 2 sec at the end, exhale, slow back.' },
   { id: 'ex-cable-reverse-wood-chop', name: 'Cable Reverse Wood Chop (Low to High)', bodyPartGroup: 'core', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Handle on the LOW pulley, side-on. Pull up and across past the far shoulder. Hips stay quiet, the turn comes from the trunk. Hold 2 sec at the top, slow back.' },
   { id: 'ex-hip-swivels', name: 'Hip Swivels (Hip-Shoulder Separation)', bodyPartGroup: 'legs', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: 'Athletic stance, arms crossed or a bat across the shoulders. Shoulders stay square to the front while the hips turn back and forth. Turn from the hips, not the knees. Smooth first, then faster.' },
+  // ── Dec 18 2026 (later): pitching templates ──
+  { id: 'ex-incline-hammer-curl-eccentric', name: 'Incline Hammer Curl (Slow Eccentric)', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: 'Sit back on an incline bench, arms hanging, thumbs up. Curl up, then take 2-5 seconds to lower. Brachioradialis builder. About 20 lb for 3x8.' },
+  { id: 'ex-incline-yt-raise', name: 'Incline Y-T Raises', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: 'Chest down on an incline bench, light dumbbells (2-5 lb). Y: arms up overhead at about 120, thumbs up. T: arms straight out to the sides, thumbs up. Squeeze the shoulder blades back and down, no shrug. Trains the lower and middle traps that rotate the shoulder blade up for throwing.' },
+  { id: 'ex-mb-step-back-shot-put', name: 'Med Ball Step-Back Shot Put', bodyPartGroup: 'legs', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: true, isBodyweight: true, notes: 'Side-on to a wall, med ball (6-8 lb) at the back shoulder. Step back, load the back hip, then drive the hips through and push-throw the ball into the wall. Fast and crisp. Do it first, while fresh.' },
+  { id: 'ex-mb-rotational-scoop-toss', name: 'Med Ball Rotational Scoop Toss', bodyPartGroup: 'legs', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: true, isBodyweight: true, notes: 'Side-on to a wall, med ball at the back hip. Load the back hip and turn the hips through hard, scooping the ball into the wall with long arms. Do it first, while fresh.' },
+  { id: 'ex-lateral-bound', name: 'Lateral Bound (Stick the Landing)', bodyPartGroup: 'legs', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: true, isBodyweight: true, notes: 'Push off one leg sideways as far as you can and land on the other, hold the landing 2 sec. Quality over number.' },
+  { id: 'ex-skater-jump', name: 'Skater Jump', bodyPartGroup: 'legs', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: true, isBodyweight: true, notes: 'Side to side off one leg, land soft and stick it before the next one.' },
+  { id: 'ex-goblet-lateral-lunge', name: 'Goblet Lateral Lunge', bodyPartGroup: 'legs', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Dumbbell at the chest, big step sideways, sit back into that hip with the other leg straight. Push back to the start.' },
+  { id: 'ex-single-leg-rdl-db', name: 'Single-Leg RDL (Dumbbell)', bodyPartGroup: 'legs', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Dumbbell in the opposite hand, soft standing knee, hinge with the back leg reaching long. Hips stay square.' },
+  { id: 'ex-90-90-hip-liftoffs', name: '90/90 Hip IR/ER Lift-Offs', bodyPartGroup: 'legs', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: true, isBodyweight: true, notes: 'Sit in 90/90. Lift the front foot (external rotation) then the back foot (internal rotation) off the floor without leaning. Small, slow, 2 sec holds.' },
+  { id: 'ex-swiss-ball-ham-curl', name: 'Swiss Ball Hamstring Curl', bodyPartGroup: 'legs', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: 'On your back, heels on a Swiss ball, hips up. Curl the ball in, keep the hips high, roll it back out slowly.' },
   { id: 'ex-ab-wheel-rollout', name: 'Ab Wheel Rollout', bodyPartGroup: 'core', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: '' },
   // Loaded / dynamic core block — concentrated on Legs C (the "real" core day).
   { id: 'ex-weighted-side-plank-hip-drops', name: 'Weighted Side Plank Hip Drops', bodyPartGroup: 'core', equipment: 'plate', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: '45 lb; reps ALAP-style (as long as possible)' },
@@ -221,6 +232,66 @@ const ALL_TEMPLATES = [
       // Core finisher — appended at the end (after current final exercise)
       { exerciseId: 'ex-bird-dog', defaultSets: 2, targetReps: 10, order: 8 },
       { exerciseId: 'ex-dead-bug', variantIds: AB_ROTATION.deadBug, variantMode: 'auto', defaultSets: 2, targetReps: 10, order: 9 },
+    ]
+  },
+
+  // ── Pitching versions (Dec 18 2026). Separate from the regular days, which are kept as
+  // they are. No barbell or machine overhead pressing (Cressey / Driveline / Tread).
+  {
+    id: 'tpl-arm-b-pitching',
+    name: 'Arm B (Pitching)',
+    bodyPartGroup: 'arms',
+    createdAt: 1797638400000,
+    exercises: [
+      { exerciseId: 'ex-foam-roller-wall-slide', defaultSets: 2, targetReps: 8, order: 0 },
+      { exerciseId: 'ex-swiss-ball-wall-press', defaultSets: 2, targetReps: 8, order: 1 }, // per side
+      { exerciseId: 'ex-half-kneeling-landmine-press', variantIds: ['ex-half-kneeling-landmine-press', 'ex-half-kneeling-cable-press'], variantMode: 'choice', defaultSets: 3, targetReps: 8, order: 2 }, // per side
+      { exerciseId: 'ex-db-bench', defaultSets: 3, targetReps: 8, order: 3 },
+      { exerciseId: 'ex-push-ups', defaultSets: 3, targetReps: 12, order: 4 },
+      { exerciseId: 'ex-overhead-tricep-extension', defaultSets: 3, targetReps: 12, supersetId: 'ss-armbp-triceps', order: 5 },
+      { exerciseId: 'ex-rope-tricep-pushdowns', defaultSets: 3, targetReps: 12, supersetId: 'ss-armbp-triceps', order: 6 },
+      { exerciseId: 'ex-face-pulls', defaultSets: 3, targetReps: 12, order: 7 },
+      { exerciseId: 'ex-incline-yt-raise', defaultSets: 2, targetReps: 12, order: 8 },
+      { exerciseId: 'ex-single-arm-lateral-raises', defaultSets: 2, targetReps: 12, optional: true, order: 9 }, // per side; light, below shoulder height
+      { exerciseId: 'ex-forearm-rope-rollups', defaultSets: 3, targetReps: 2, order: 10 },
+      { exerciseId: 'ex-claw-grip-plate-raise', variantIds: FOREARM_PICK_IDS, variantMode: 'choice', optional: true, defaultSets: 2, targetReps: 10, order: 11 },
+      { exerciseId: 'ex-bird-dog', defaultSets: 2, targetReps: 10, order: 12 },
+      { exerciseId: 'ex-dead-bug', defaultSets: 2, targetReps: 10, order: 13 },
+    ]
+  },
+  {
+    id: 'tpl-legs-a-pitching',
+    name: 'Legs A (Pitching)',
+    bodyPartGroup: 'legs',
+    createdAt: 1797638400001,
+    exercises: [
+      { exerciseId: 'ex-mb-step-back-shot-put', defaultSets: 3, targetReps: 4, order: 0 }, // per side
+      { exerciseId: 'ex-lateral-bound', defaultSets: 3, targetReps: 4, order: 1 }, // per side
+      { exerciseId: 'ex-rdl-db', variantIds: ['ex-rdl-db', 'ex-rdl'], variantMode: 'choice', defaultSets: 4, targetReps: 8, order: 2 },
+      { exerciseId: 'ex-bulgarian-split-squat', defaultSets: 3, targetReps: 8, order: 3 }, // per side
+      { exerciseId: 'ex-goblet-lateral-lunge', defaultSets: 3, targetReps: 6, order: 4 }, // per side
+      { exerciseId: 'ex-copenhagen-adduction', defaultSets: 3, targetReps: 10, order: 5 },
+      { exerciseId: 'ex-prone-banded-hip-ir', defaultSets: 2, targetReps: 12, order: 6 },
+      { exerciseId: 'ex-leg-press', defaultSets: 2, targetReps: 10, order: 7 },
+      { exerciseId: 'ex-pallof-press', defaultSets: 3, targetReps: 10, order: 8 }, // per side
+    ]
+  },
+  {
+    id: 'tpl-legs-b-pitching',
+    name: 'Legs B (Pitching)',
+    bodyPartGroup: 'legs',
+    createdAt: 1797638400002,
+    exercises: [
+      { exerciseId: 'ex-mb-rotational-scoop-toss', defaultSets: 3, targetReps: 5, order: 0 }, // per side
+      { exerciseId: 'ex-skater-jump', defaultSets: 3, targetReps: 4, order: 1 }, // per side
+      { exerciseId: 'ex-single-leg-rdl-db', defaultSets: 3, targetReps: 8, order: 2 }, // per side
+      { exerciseId: 'ex-weighted-step-ups', defaultSets: 3, targetReps: 8, order: 3 }, // per side
+      { exerciseId: 'ex-hip-thrusts', defaultSets: 3, targetReps: 10, order: 4 },
+      { exerciseId: 'ex-90-90-hip-liftoffs', defaultSets: 2, targetReps: 8, order: 5 }, // per side
+      { exerciseId: 'ex-swiss-ball-ham-curl', variantIds: ['ex-swiss-ball-ham-curl', 'ex-nordic-hamstring-curl', 'ex-hamstring-curls'], variantMode: 'choice', defaultSets: 3, targetReps: 10, order: 6 },
+      { exerciseId: 'ex-hip-adduction-machine', defaultSets: 2, targetReps: 12, order: 7 },
+      { exerciseId: 'ex-cable-wood-chop', defaultSets: 2, targetReps: 8, supersetId: 'ss-legsbp-chops', order: 8 }, // per side
+      { exerciseId: 'ex-cable-reverse-wood-chop', defaultSets: 2, targetReps: 8, supersetId: 'ss-legsbp-chops', order: 9 }, // per side
     ]
   },
 
@@ -393,6 +464,7 @@ export async function migrateNewTemplates() {
   await ensureDailyPtDec18();
   await ensureMobilityGoal();
   await ensureShoulderDec18();
+  await ensurePitchingDec18();
 }
 
 // One-time (1.7.47): Marco's daily PT as ONE checklist goal on the Log home. A day counts
@@ -1078,4 +1150,36 @@ async function ensureShoulderDec18() {
       ex => ex.findIndex(e => e.exerciseId === 'ex-cable-wood-chop') + 1);
   }
   await setSetting(SHOULDER_DEC18_KEY, true);
+}
+
+// Pitching templates (Dec 18, later): Arm A (Thrower) becomes "Arm A (Pitching)" (same
+// template, same history) with the incline slow-eccentric hammer curl in place of the
+// optional hammer curls and the bottoms-up Arnold press optional. Arm B, Legs A and
+// Legs B (Pitching) are added. The regular days are not touched.
+export const PITCHING_TEMPLATE_IDS = ['tpl-arm-b-pitching', 'tpl-legs-a-pitching', 'tpl-legs-b-pitching'];
+export function pitchArmA(t) {
+  t.name = 'Arm A (Pitching)';
+  for (const s of t.exercises || []) {
+    if (s.exerciseId === 'ex-hammer-curls') { s.exerciseId = 'ex-incline-hammer-curl-eccentric'; s.defaultSets = 3; s.targetReps = 8; delete s.optional; delete s.variantIds; delete s.variantMode; }
+    if (s.exerciseId === 'ex-bottoms-up-kb-arnold-press') s.optional = true;
+  }
+  if (!(t.exercises || []).some(s => s.exerciseId === 'ex-incline-hammer-curl-eccentric')) {
+    const ex = (t.exercises || []).slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const i = ex.findIndex(s => s.exerciseId === 'ex-semi-pronated-db-curls');
+    ex.splice(i === -1 ? ex.length : i + 1, 0, { exerciseId: 'ex-incline-hammer-curl-eccentric', defaultSets: 3, targetReps: 8 });
+    ex.forEach((s, k) => { s.order = k; });
+    t.exercises = ex;
+  }
+  return t;
+}
+const PITCHING_KEY = 'tplSync_pitching_2026_12_18';
+async function ensurePitchingDec18() {
+  if (await getSetting(PITCHING_KEY)) return;
+  const thrower = await getTemplate('tpl-arm-a-thrower');
+  if (thrower && Array.isArray(thrower.exercises)) await addTemplate(pitchArmA(thrower));
+  for (const id of PITCHING_TEMPLATE_IDS) {
+    if (await getTemplate(id)) continue;
+    await addTemplate(JSON.parse(JSON.stringify(ALL_TEMPLATES.find(x => x.id === id))));
+  }
+  await setSetting(PITCHING_KEY, true);
 }

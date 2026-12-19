@@ -4,6 +4,7 @@ import { groupExercises, roundSlots } from './supersets.js';
 import { parseDuration, computeRunPace, computeWalkDistance, formatMinSec, formatClock, blankSetsFor } from './ui-log.js';
 import { icon } from './icons.js';
 import { renderRunGraphs, renderRunDebrief } from './ui-run-detail.js';
+import { cardioBlockHTML, wireCardioBlock, cardioMinutes } from './cardio.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -144,7 +145,7 @@ export async function renderHistoryTab(el) {
       : filtered.map(item => {
           const meta = (item._type === 'run' || item._type === 'walk')
             ? `${item.distanceMiles} mi · ${Math.round(item.durationMinutes)} min${item.startTime ? ` · ${formatClock(item.startTime)}` : ''}`
-            : `${totalVolume(item)} lbs total`;
+            : `${totalVolume(item)} lbs total${cardioMinutes(item) ? ` · ${Math.round(cardioMinutes(item))} min cardio` : ''}`;
           const name = item._type === 'run' ? `${icon('run', 16)} Run`
             : item._type === 'walk' ? `${icon('walk', 16)} Walk`
             : esc(item.workoutLabel ? `${item.templateName} — ${item.workoutLabel}` : item.templateName);
@@ -211,6 +212,7 @@ function showDetail(el, item, type) {
       </div>
       <label class="form-label" style="margin:4px 0 4px">Session notes</label>
       <textarea class="input" id="detail-session-notes" rows="3" placeholder="Add a note about this session…" style="width:100%;box-sizing:border-box;margin-bottom:12px">${esc(item.sessionNotes || '')}</textarea>
+      <div id="detail-cardio" style="margin:4px 0 14px"></div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0 4px">
         <p class="section-title" style="margin:0">Exercises</p>
         <button class="btn btn-ghost" id="edit-sets-btn" style="font-size:12px;min-height:32px;padding:0 10px">Edit sets</button>
@@ -218,6 +220,18 @@ function showDetail(el, item, type) {
       <div id="detail-ex-wrap"></div>
     </div>
   `;
+  const renderDetailCardio = () => {
+    const box = el.querySelector('#detail-cardio');
+    if (!box) return;
+    box.innerHTML = cardioBlockHTML(item);
+    wireCardioBlock(box, item, async list => {
+      item.cardio = list;
+      const { _type, ...toSave } = item;
+      await saveSession(toSave);
+      renderDetailCardio();
+    });
+  };
+  renderDetailCardio();
   const sessionNotesEl = el.querySelector('#detail-session-notes');
   sessionNotesEl.addEventListener('change', async () => {
     item.sessionNotes = sessionNotesEl.value;
