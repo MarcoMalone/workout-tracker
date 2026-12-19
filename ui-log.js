@@ -456,19 +456,21 @@ function checklistRowHTML(g, log, checks, today) {
       if (group) head = `<p class="goal-cl-group">${esc(group)}${reqGroups.includes(group) ? ' <span class="goal-cl-req">every item, every day</span>' : ''}</p>`;
     }
     const on = ticked.has(it.id);
-    const pri = it.priority ? ` pri-${it.priority}` : '';
-    return `${head}<button class="goal-cl-item${on ? ' on' : ''}${pri}" role="checkbox" aria-checked="${on}" data-goal="${g.id}" data-item="${it.id}"${it.priority ? ` title="${PRI_LABEL[it.priority] || ''}"` : ''}>
+    // Whitelisted: goal data can come from a restored backup.
+    const p = Object.hasOwn(PRI_LABEL, it.priority) ? it.priority : null;
+    const pri = p ? ` pri-${p}` : '';
+    return `${head}<button class="goal-cl-item${on ? ' on' : ''}${pri}" role="checkbox" aria-checked="${on}" data-goal="${esc(g.id)}" data-item="${esc(it.id)}"${p ? ` title="${PRI_LABEL[p]}"` : ''}>
       <span class="goal-cl-box">${on ? icon('check', 14) : ''}</span>
-      <span class="goal-cl-text"><span class="goal-cl-name">${it.priority ? `<span class="pri-dot pri-${it.priority}"></span>` : ''}${esc(it.title)}</span>${it.detail ? `<span class="goal-cl-detail">${esc(it.detail)}</span>` : ''}</span>
+      <span class="goal-cl-text"><span class="goal-cl-name">${p ? `<span class="pri-dot pri-${p}"></span>` : ''}${esc(it.title)}</span>${it.detail ? `<span class="goal-cl-detail">${esc(it.detail)}</span>` : ''}</span>
     </button>`;
   }).join('');
   return `<div class="goal-row goal-checklist${done ? ' goal-done' : ''}">
-    <button class="goal-cl-head" data-id="${g.id}" aria-expanded="${open}">
+    <button class="goal-cl-head" data-id="${esc(g.id)}" aria-expanded="${open}">
       <span class="goal-main"><span class="goal-title">${esc(g.title)}${done ? ` ${icon('check', 14)}` : ''}</span><span class="goal-sub">${sub}${streak > 0 ? ` · ${icon('flame', 13)} ${streak}` : ''}</span></span>
       <span class="goal-cl-chev">${icon(open ? 'chevronUp' : 'chevronDown', 18)}</span>
     </button>
     ${!open && dueLine ? `<div class="goal-cl-body goal-cl-body-closed">${dueLine}</div>` : ''}
-    ${open ? `<div class="goal-cl-body">${done && ruled ? `<p class="goal-cl-donemsg">PT done for today. Good job.</p>` : ''}${dueLine}${legend}${items}${histLine}<button class="goal-cl-edit" data-id="${g.id}">Edit list</button></div>` : ''}
+    ${open ? `<div class="goal-cl-body">${done && ruled ? `<p class="goal-cl-donemsg">PT done for today. Good job.</p>` : ''}${dueLine}${legend}${items}${histLine}<button class="goal-cl-edit" data-id="${esc(g.id)}">Edit list</button></div>` : ''}
   </div>`;
 }
 
@@ -559,7 +561,7 @@ async function showGoalModal(el, goalId) {
       </div>
       <label class="form-label" style="margin-top:10px">Checklist <span class="form-hint">optional</span></label>
       <textarea class="input goal-items-input" id="goal-items" rows="${wasChecklist ? 10 : 3}" placeholder="One item per line, e.g.&#10;Radial nerve glides, 3×10">${esc(wasChecklist ? checklistText(existing.items) : '')}</textarea>
-      <p class="settings-hint" style="margin-top:10px">${existing && existing.doneMin != null ? `This list is done when ${(existing.requiredGroups || []).length ? `every item under ${esc(existing.requiredGroups.join(', '))} and ` : ''}${existing.doneMin} other item${existing.doneMin === 1 ? ' is' : 's are'} ticked. Colors and workout links stay on items whose name you keep.` : 'With a checklist, the day counts as done when every item is ticked.'} Put details after a comma, and end a line with a colon to start a group. Without one, target 1 is a simple daily habit and higher targets show a counter.</p>
+      <p class="settings-hint" style="margin-top:10px">${existing && existing.doneMin != null ? `This list is done when ${(existing.requiredGroups || []).length ? `every item under ${esc(existing.requiredGroups.join(', '))} and ` : ''}${Math.max(0, Math.floor(Number(existing.doneMin)) || 0)} other item${Number(existing.doneMin) === 1 ? ' is' : 's are'} ticked. Colors and workout links stay on items whose name you keep.` : 'With a checklist, the day counts as done when every item is ticked.'} Put details after a comma, and end a line with a colon to start a group. Without one, target 1 is a simple daily habit and higher targets show a counter.</p>
       <button class="btn btn-primary btn-full" id="goal-save" style="margin-top:14px">${existing ? 'Save' : 'Add Goal'}</button>
       ${existing ? `<button class="btn btn-ghost btn-full" id="goal-delete" style="margin-top:8px;color:var(--danger)">${icon('trash', 16)} Delete Goal</button>` : ''}
     </div>
