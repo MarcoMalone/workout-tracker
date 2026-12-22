@@ -19,7 +19,7 @@ beforeEach(async () => {
 });
 const DEC18_KEYS = ['goalSync_dailyPt_2026_12_18', 'goalSync_mobility_2026_12_18', 'tplSync_shoulderDec18_2026_12', 'tplSync_pitching_2026_12_18'];
 
-test('pulldown rotation: patches Arm A pulldown into a 3-grip auto rotation, preserves other slots', async () => {
+test('pulldown rotation: patches Arm A pulldown into a grip auto rotation (underhand added Dec 22), preserves other slots', async () => {
   await addTemplate({ id: 'tpl-arm-a', name: 'Arm A', bodyPartGroup: 'arms', exercises: [
     { exerciseId: 'ex-mn-lat-pulldown', defaultSets: 3, targetReps: 12, order: 0 },
     { exerciseId: 'ex-pallof-press', defaultSets: 2, targetReps: 10, order: 1 },
@@ -27,7 +27,7 @@ test('pulldown rotation: patches Arm A pulldown into a 3-grip auto rotation, pre
   await migrateNewTemplates();
   const armA = await getTemplate('tpl-arm-a');
   expect(armA.exercises[0].exerciseId).toBe('ex-cg-lat-pulldown');
-  expect(armA.exercises[0].variantIds).toEqual(['ex-cg-lat-pulldown', 'ex-mn-lat-pulldown', 'ex-wg-lat-pulldown']);
+  expect(armA.exercises[0].variantIds).toEqual(['ex-cg-lat-pulldown', 'ex-mn-lat-pulldown', 'ex-wg-lat-pulldown', 'ex-ug-lat-pulldown']);
   expect(armA.exercises[0].variantMode).toBe('auto');
   expect(armA.exercises[1].exerciseId).toBe('ex-pallof-press'); // untouched
   expect(await getSetting('tplSync_pulldownRotation_2026_07')).toBe(true);

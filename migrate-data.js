@@ -10,7 +10,7 @@ const MIGRATE_V = 6;
 // records — put() is a whole-record replace and silently wipes user edits.
 const FOREARM_PICK_IDS = ['ex-claw-grip-plate-raise', 'ex-fingertip-roll-curl', 'ex-grip-spiders'];
 
-const ALL_EXERCISES = [
+export const ALL_EXERCISES = [
   // === ARM EXERCISES (updated to add isBodyweight where applicable) ===
   { id: 'ex-mn-lat-pulldown', name: 'Neutral-Grip Lat Pulldown', bodyPartGroup: 'arms', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: '', variationGroupId: 'grp-lat-pulldown', variationBase: 'Lat Pulldown', variationLabel: 'Neutral-Grip' },
   // Lat-pulldown grip variants — rotate in Arm A (close → machine-neutral → wide).
@@ -142,7 +142,59 @@ const ALL_EXERCISES = [
   { id: 'ex-claw-grip-plate-raise', name: 'Claw-Grip Plate Raise', bodyPartGroup: 'arms', equipment: 'plate', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Candidate for the spider-grip forearm slot. Hold a plate from the top with fingertips spread, raise it with the wrist.' },
   { id: 'ex-fingertip-roll-curl', name: 'Fingertip Roll Curl', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Candidate for the spider-grip forearm slot. Let the dumbbell roll down to the fingertips, then curl it back into the fist.' },
   { id: 'ex-grip-spiders', name: 'Spiders (Grip Switches)', bodyPartGroup: 'arms', equipment: 'barbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: 'Candidate for the spider-grip forearm slot. Hold a loaded bar and switch grips: palms down, mixed, palms up.' },
+  // Underhand lat pulldown (Dec 22): fourth grip in the pulldown rotation.
+  { id: 'ex-ug-lat-pulldown', name: 'Underhand-Grip Lat Pulldown', bodyPartGroup: 'arms', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: 'Palms facing you, hands about shoulder width. Pull to the upper chest with elbows driving down to the sides. More biceps help than the other grips, so the weight may go up.', variationGroupId: 'grp-lat-pulldown', variationBase: 'Lat Pulldown', variationLabel: 'Underhand-Grip' },
+  // Equipment swaps (Dec 22): stand-ins when a machine or cable is taken. See EQUIPMENT_SWAPS.
+  { id: 'ex-band-rotation', name: 'Band Rotation (Explosive)', bodyPartGroup: 'core', equipment: 'band', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Band anchored at chest height, turn fast from the hips. Stand-in for cable rotation and med ball throws.' },
+  { id: 'ex-hk-sa-cable-pulldown', name: 'Half-Kneeling Single-Arm Cable Pulldown', bodyPartGroup: 'arms', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: '' },
+  { id: 'ex-band-lat-pulldown', name: 'Band Lat Pulldown', bodyPartGroup: 'arms', equipment: 'band', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: '' },
+  { id: 'ex-one-arm-db-row', name: 'One-Arm DB Row', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: 'Hand and knee on a bench.' },
+  { id: 'ex-db-rear-delt-raise', name: 'Bent-Over DB Rear Delt Raise', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: '' },
+  { id: 'ex-band-pallof-press', name: 'Band Pallof Press', bodyPartGroup: 'core', equipment: 'band', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: '' },
+  { id: 'ex-hk-band-lift', name: 'Half-Kneeling Band Lift', bodyPartGroup: 'core', equipment: 'band', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: '' },
+  { id: 'ex-forearm-wall-slide', name: 'Forearm Wall Slides', bodyPartGroup: 'arms', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: 'Same as the foam roller version with forearms flat on the wall.' },
+  { id: 'ex-wall-slide-liftoff', name: 'Wall Slide with Lift-Off', bodyPartGroup: 'arms', equipment: 'bodyweight', machineId: null, unit: 'reps', isTimed: false, isUnilateral: false, isBodyweight: true, notes: 'Slide up the wall, then lift the forearms an inch off at the top.' },
+  { id: 'ex-hk-sa-db-press', name: 'Half-Kneeling Single-Arm DB Press', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: '' },
+  { id: 'ex-db-overhead-extension', name: 'DB Overhead Tricep Extension', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: '' },
+  { id: 'ex-band-pushdown', name: 'Band Tricep Pushdowns', bodyPartGroup: 'arms', equipment: 'band', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: '' },
+  { id: 'ex-band-face-pull', name: 'Band Face Pulls', bodyPartGroup: 'arms', equipment: 'band', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: '' },
+  { id: 'ex-band-pull-apart', name: 'Band Pull-Aparts', bodyPartGroup: 'arms', equipment: 'band', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: '' },
+  { id: 'ex-db-wrist-curl', name: 'DB Wrist Curls + Reverse Wrist Curls', bodyPartGroup: 'arms', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: '' },
+  { id: 'ex-goblet-squat', name: 'Goblet Squat', bodyPartGroup: 'legs', equipment: 'dumbbell', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: false, isBodyweight: false, notes: '' },
+  { id: 'ex-cable-hip-adduction', name: 'Standing Cable Hip Adduction', bodyPartGroup: 'legs', equipment: 'cable', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: '' },
+  { id: 'ex-band-wood-chop', name: 'Band Wood Chop (High to Low)', bodyPartGroup: 'core', equipment: 'band', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: '' },
+  { id: 'ex-band-reverse-wood-chop', name: 'Band Reverse Wood Chop (Low to High)', bodyPartGroup: 'core', equipment: 'band', machineId: null, unit: 'lbs', isTimed: false, isUnilateral: true, isBodyweight: false, notes: '' },
 ];
+
+// Equipment swaps (Dec 22): when the machine or cable is taken, the card shows these as
+// a second row of buttons. Tapping one swaps the exercise for this workout only; the
+// first button goes back. Lives on the library entry, so it reaches every template.
+const PULLDOWN_SWAPS = ['ex-hk-sa-cable-pulldown', 'ex-band-lat-pulldown'];
+export const EQUIPMENT_SWAPS = {
+  'ex-cable-speed-rotation': ['ex-band-rotation', 'ex-mb-rotational-scoop-toss'],
+  'ex-cg-lat-pulldown': PULLDOWN_SWAPS, 'ex-mn-lat-pulldown': PULLDOWN_SWAPS,
+  'ex-wg-lat-pulldown': PULLDOWN_SWAPS, 'ex-ug-lat-pulldown': PULLDOWN_SWAPS,
+  'ex-half-kneeling-cable-row': ['ex-one-arm-db-row'],
+  'ex-rear-delt-fly-machine': ['ex-db-rear-delt-raise'],
+  'ex-half-kneeling-cable-lift': ['ex-hk-band-lift'],
+  'ex-pallof-press': ['ex-band-pallof-press'],
+  'ex-pallof-press-single-leg': ['ex-band-pallof-press'],
+  'ex-cable-crunch': ['ex-stir-the-pot', 'ex-dead-bug'],
+  'ex-foam-roller-wall-slide': ['ex-forearm-wall-slide'],
+  'ex-swiss-ball-wall-press': ['ex-wall-slide-liftoff'],
+  'ex-half-kneeling-landmine-press': ['ex-hk-sa-db-press'],
+  'ex-overhead-tricep-extension': ['ex-db-overhead-extension'],
+  'ex-rope-tricep-pushdowns': ['ex-band-pushdown'],
+  'ex-face-pulls': ['ex-band-face-pull', 'ex-band-pull-apart'],
+  'ex-forearm-rope-rollups': ['ex-db-wrist-curl'],
+  'ex-mb-step-back-shot-put': ['ex-band-rotation'],
+  'ex-mb-rotational-scoop-toss': ['ex-band-rotation'],
+  'ex-leg-press': ['ex-goblet-squat'],
+  'ex-hip-adduction-machine': ['ex-cable-hip-adduction'],
+  'ex-cable-wood-chop': ['ex-band-wood-chop'],
+  'ex-cable-reverse-wood-chop': ['ex-band-reverse-wood-chop'],
+};
+for (const ex of ALL_EXERCISES) if (EQUIPMENT_SWAPS[ex.id]) ex.swapIds = EQUIPMENT_SWAPS[ex.id].slice();
 
 // ── Canonical templates ────────────────────────────────────────────────────
 // NOTE: templates are NOT pushed to every install (see migrateNewTemplates).
@@ -165,7 +217,7 @@ const ALL_TEMPLATES = [
     createdAt: 1749600000000,
     exercises: [
       // Rotating grip slot: close → machine-neutral → wide, auto-advancing each session.
-      { exerciseId: 'ex-cg-lat-pulldown', variantIds: ['ex-cg-lat-pulldown', 'ex-mn-lat-pulldown', 'ex-wg-lat-pulldown'], variantMode: 'auto', defaultSets: 3, targetReps: 12, defaultWeight: 110, order: 0 },
+      { exerciseId: 'ex-cg-lat-pulldown', variantIds: ['ex-cg-lat-pulldown', 'ex-mn-lat-pulldown', 'ex-wg-lat-pulldown', 'ex-ug-lat-pulldown'], variantMode: 'auto', defaultSets: 3, targetReps: 12, defaultWeight: 110, order: 0 },
       { exerciseId: 'ex-semi-pronated-db-curls', defaultSets: 3, targetReps: 12, defaultWeight: 25, order: 1 },
       { exerciseId: 'ex-rear-delt-fly-machine', defaultSets: 3, targetReps: 12, defaultWeight: 70, order: 2 },
       // Rotating grip slot: close → wide, auto-advancing each session.
@@ -194,7 +246,7 @@ const ALL_TEMPLATES = [
     createdAt: 1794700800000,
     exercises: [
       { exerciseId: 'ex-cable-speed-rotation', defaultSets: 3, targetReps: 5, order: 0 }, // per side, light + fast
-      { exerciseId: 'ex-cg-lat-pulldown', variantIds: ['ex-cg-lat-pulldown', 'ex-mn-lat-pulldown', 'ex-wg-lat-pulldown'], variantMode: 'auto', defaultSets: 3, targetReps: 12, order: 1 },
+      { exerciseId: 'ex-cg-lat-pulldown', variantIds: ['ex-cg-lat-pulldown', 'ex-mn-lat-pulldown', 'ex-wg-lat-pulldown', 'ex-ug-lat-pulldown'], variantMode: 'auto', defaultSets: 3, targetReps: 12, order: 1 },
       { exerciseId: 'ex-half-kneeling-cable-row', defaultSets: 3, targetReps: 10, order: 2 }, // per side
       { exerciseId: 'ex-semi-pronated-db-curls', defaultSets: 3, targetReps: 12, order: 3 },
       { exerciseId: 'ex-hammer-curls', defaultSets: 2, targetReps: 10, optional: true, order: 4 },
@@ -465,6 +517,7 @@ export async function migrateNewTemplates() {
   await ensureMobilityGoal();
   await ensureShoulderDec18();
   await ensurePitchingDec18();
+  await ensureUnderhandPulldown();
 }
 
 // One-time (1.7.47): Marco's daily PT as ONE checklist goal on the Log home. A day counts
@@ -1171,6 +1224,26 @@ export function pitchArmA(t) {
     t.exercises = ex;
   }
   return t;
+}
+// Underhand grip (Dec 22): add it as the fourth grip in every pulldown rotation slot
+// (close → neutral → wide → underhand). Only touches slots that rotate the close grip.
+export function addUnderhandGrip(t) {
+  let changed = false;
+  for (const s of (t && t.exercises) || []) {
+    if (Array.isArray(s.variantIds) && s.variantIds.includes('ex-cg-lat-pulldown') && !s.variantIds.includes('ex-ug-lat-pulldown')) {
+      s.variantIds.push('ex-ug-lat-pulldown'); changed = true;
+    }
+  }
+  return changed;
+}
+const UNDERHAND_KEY = 'tplSync_underhandPulldown_2026_12_22';
+async function ensureUnderhandPulldown() {
+  if (await getSetting(UNDERHAND_KEY)) return;
+  for (const id of ['tpl-arm-a', 'tpl-arm-a-thrower', 'tpl-arm-b', 'tpl-arm-b-pitching']) {
+    const t = await getTemplate(id);
+    if (t && addUnderhandGrip(t)) await addTemplate(t);
+  }
+  await setSetting(UNDERHAND_KEY, true);
 }
 const PITCHING_KEY = 'tplSync_pitching_2026_12_18';
 async function ensurePitchingDec18() {

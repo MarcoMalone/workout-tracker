@@ -622,6 +622,16 @@ const RD_METRICS = [
   { key: 'mood', label: 'Mood', lo: 'Low', hi: 'High' },
 ];
 
+// Extra Garmin sleep numbers, typed from Garmin Connect when he has them (no API for a
+// personal account). Most mornings these stay empty; the coach is told that.
+export const RD_GARMIN = [
+  { key: 'restingHr', label: 'Resting HR (bpm)', step: '1', ph: '—' },
+  { key: 'sleepHr', label: 'Avg overnight HR (bpm)', step: '1', ph: '—' },
+  { key: 'respiration', label: 'Avg respiration (brpm)', step: '0.1', ph: '—' },
+  { key: 'skinTemp', label: 'Skin temp change (°F)', step: '0.1', ph: '+0.0' },
+  { key: 'spo2', label: 'Avg SpO2 (%)', step: '1', ph: '—' },
+];
+
 async function showReadinessCheckin(el) {
   const existing = await getReadiness(localDateStr());
   const answers = { sleep: 3, energy: 3, soreness: 2, mood: 3, ...(existing || {}) };
@@ -640,6 +650,10 @@ async function showReadinessCheckin(el) {
         <div class="rd-num-row"><label for="rd-sleephours">Sleep (hrs)</label><input type="number" inputmode="decimal" step="0.1" min="0" class="input rd-num" id="rd-sleephours" value="${existing?.sleepHours ?? ''}" placeholder="7.5"></div>
         <div class="rd-num-row"><label for="rd-hrv">HRV (ms)</label><input type="number" inputmode="numeric" step="1" min="0" class="input rd-num" id="rd-hrv" value="${existing?.hrv ?? ''}" placeholder="—"></div>
         <div class="rd-num-row"><label for="rd-bb">Body Battery</label><input type="number" inputmode="numeric" step="1" min="0" max="100" class="input rd-num" id="rd-bb" value="${existing?.bodyBattery ?? ''}" placeholder="0–100"></div>
+        <details class="rd-more"${RD_GARMIN.some(f => existing?.[f.key] != null) ? ' open' : ''}>
+          <summary class="settings-hint">More from Garmin sleep (optional)</summary>
+          ${RD_GARMIN.map(f => `<div class="rd-num-row"><label for="rd-${f.key}">${f.label}</label><input type="number" inputmode="decimal" step="${f.step}" class="input rd-num" id="rd-${f.key}" value="${existing?.[f.key] ?? ''}" placeholder="${f.ph}"></div>`).join('')}
+        </details>
       </div>
       <button class="btn btn-primary btn-full" id="rd-save" style="margin-top:16px">Save Check-In</button>
     </div>
@@ -669,6 +683,7 @@ async function showReadinessCheckin(el) {
     const sh = numField('#rd-sleephours'); if (sh != null) entry.sleepHours = sh;
     const hrv = numField('#rd-hrv'); if (hrv != null) entry.hrv = hrv;
     const bb = numField('#rd-bb'); if (bb != null) entry.bodyBattery = bb;
+    for (const f of RD_GARMIN) { const v = numField(`#rd-${f.key}`); if (v != null) entry[f.key] = v; }
     await saveReadiness(localDateStr(), entry);
     overlay.classList.add('hidden');
     overlay.innerHTML = '';
@@ -792,12 +807,13 @@ async function renderActiveSession(el) {
         try { const vd = await getExercise(vid); if (vd) variants.push({ id: vid, name: vd.name }); } catch (err) {}
       }
     }
-    meta[i] = { exDef, prev, variants };
+    const swaps = await swapChoicesFor(ex, exDef);
+    meta[i] = { exDef, prev, variants, swaps };
   }
   for (const g of groupExercises(activeSession.exercises)) {
     if (g.exIdxs.length < 2) {
       const i = g.exIdxs[0];
-      cardsEl.appendChild(buildExerciseCard(i, meta[i].exDef, meta[i].prev, activeSession.exercises[i], el, meta[i].variants));
+      cardsEl.appendChild(buildExerciseCard(i, meta[i].exDef, meta[i].prev, activeSession.exercises[i], el, meta[i].variants, meta[i].swaps));
     } else {
       cardsEl.appendChild(buildSupersetBlock(g, meta, el));
     }
@@ -872,14 +888,58 @@ function prefillFromLastSession(sessionEx, exDef, prev) {
   });
 }
 
-function buildExerciseCard(exIdx, exDef, prev, sessionEx, el, variants = null) {
+// Equipment swaps: the exercise this card started as (exObj.swapFrom once swapped) plus
+// its library swapIds. Empty when the exercise has no swaps.
+async function swapChoicesFor(exObj, exDef) {
+  const baseId = exObj.swapFrom || exObj.exerciseId;
+  const baseDef = exObj.swapFrom ? await getExercise(baseId).catch(() => null) : exDef;
+  const ids = baseDef && Array.isArray(baseDef.swapIds) ? baseDef.swapIds : [];
+  if (!ids.length) return [];
+  const out = [{ id: baseId, name: baseDef.name }];
+  for (const id of ids) {
+    try { const d = await getExercise(id); if (d) out.push({ id, name: d.name }); } catch (err) {}
+  }
+  return out;
+}
+
+function swapRowHTML(swaps, currentId, extraClass = '') {
+  if (!swaps || swaps.length < 2) return '';
+  // Folded away until needed; open while a swap is in use so the way back shows.
+  const open = swaps[0].id !== currentId ? ' open' : '';
+  return `<details class="ex-swaps"${open}><summary class="ex-swaps-label">Equipment taken? Swap</summary><div class="ex-swaps-row" role="group" aria-label="Swap for">${swaps.map(v => `<button type="button" class="ex-swap-chip${extraClass}${v.id === currentId ? ' on' : ''}" data-vid="${esc(v.id)}">${esc((v.name || '').replace(/_/g, ' '))}</button>`).join('')}</div></details>`;
+}
+
+// Switch a session exercise to another exercise (a rotation variant or an equipment
+// swap): rebuild its sets for the new one (respecting unilateral L/R doubling), clear
+// logged values and re-render so prefill + hints come from the new exercise's history.
+async function switchSessionExercise(exObj, curDef, vid, el, isSwap) {
+  if (!vid || vid === exObj.exerciseId) return;
+  let newUni = false;
+  try { const nd = await getExercise(vid); newUni = !!(nd && nd.isUnilateral); } catch (err) {}
+  const base = curDef.isUnilateral ? Math.max(1, Math.round(exObj.sets.length / 2)) : exObj.sets.length;
+  const rows = Math.max(1, base) * (newUni ? 2 : 1);
+  if (isSwap) {
+    const origin = exObj.swapFrom || exObj.exerciseId;
+    exObj.swapFrom = vid === origin ? null : origin;
+  } else {
+    exObj.swapFrom = null;
+  }
+  exObj.exerciseId = vid;
+  exObj.exerciseName = '';
+  exObj._prefilled = false;
+  exObj.sets = Array.from({ length: rows }, (_, i) => ({ setNumber: i + 1, weight: null, reps: exObj.targetReps ?? null, seconds: null, side: null, isDropSet: false, parentSetIndex: null }));
+  haptic('tap');
+  renderActiveSession(el);
+}
+
+function buildExerciseCard(exIdx, exDef, prev, sessionEx, el, variants = null, swaps = null) {
   const card = document.createElement('div');
   card.className = `exercise-card card${sessionEx.optional ? ' optional' : ''}`;
   card.dataset.exIdx = exIdx;
 
   // Rotating-slot variant switcher: chips for each variant, current one highlighted.
   // Tapping another swaps this session's exercise and re-prefills from its history.
-  const variantSwitcher = (variants && variants.length > 1)
+  const variantSwitcher = (variants && variants.length > 1 && !sessionEx.swapFrom)
     ? `<div class="ex-variants" role="group" aria-label="Choose variant">
         ${variants.map(v => `<button type="button" class="ex-variant-chip${v.id === sessionEx.exerciseId ? ' on' : ''}" data-vid="${esc(v.id)}">${esc((v.name || '').replace(/_/g, ' '))}</button>`).join('')}
       </div>`
@@ -908,6 +968,7 @@ function buildExerciseCard(exIdx, exDef, prev, sessionEx, el, variants = null) {
       </div>
     </div>
     ${variantSwitcher}
+    ${swapRowHTML(swaps, sessionEx.exerciseId)}
     <div class="ex-setup" id="setup-${exIdx}"></div>
     <div class="ex-prev">Previous: ${esc(prevText)}</div>
     ${progHint}
@@ -927,21 +988,10 @@ function buildExerciseCard(exIdx, exDef, prev, sessionEx, el, variants = null) {
   // Variant switch: rebuild this exercise's sets for the picked variant (respecting
   // its unilateral L/R doubling), clear logged values, and re-render so prefill +
   // hint recompute from the new variant's own history.
-  card.querySelectorAll('.ex-variant-chip').forEach(chip => chip.addEventListener('click', async () => {
-    const vid = chip.dataset.vid;
-    const exObj = activeSession.exercises[exIdx];
-    if (!vid || vid === exObj.exerciseId) return;
-    let newUni = false;
-    try { const nd = await getExercise(vid); newUni = !!(nd && nd.isUnilateral); } catch (err) {}
-    const base = exDef.isUnilateral ? Math.max(1, Math.round(exObj.sets.length / 2)) : exObj.sets.length;
-    const rows = Math.max(1, base) * (newUni ? 2 : 1);
-    exObj.exerciseId = vid;
-    exObj.exerciseName = '';
-    exObj._prefilled = false;
-    exObj.sets = Array.from({ length: rows }, (_, i) => ({ setNumber: i + 1, weight: null, reps: exObj.targetReps ?? null, seconds: null, side: null, isDropSet: false, parentSetIndex: null }));
-    haptic('tap');
-    renderActiveSession(el);
-  }));
+  card.querySelectorAll('.ex-variant-chip').forEach(chip => chip.addEventListener('click', () =>
+    switchSessionExercise(activeSession.exercises[exIdx], exDef, chip.dataset.vid, el, false)));
+  card.querySelectorAll('.ex-swap-chip').forEach(chip => chip.addEventListener('click', () =>
+    switchSessionExercise(activeSession.exercises[exIdx], exDef, chip.dataset.vid, el, true)));
 
   // Consolidated ⚙ settings panel: start-side, persistent machine setup, this-workout
   // note, and superset link — all behind the gear so the card stays focused on reps.
@@ -1373,12 +1423,14 @@ function renderRounds(roundsEl, g, meta, el) {
       const uni = exDef.isUnilateral ? ' <span class="uni-tag">per side</span>' : '';
       const sessEx = activeSession.exercises[exIdx];
       const variants = meta[exIdx].variants;
+      const swaps = meta[exIdx].swaps;
       // Show the variant chips + previous data once per exercise (round 1 only).
       let head = '';
       if (r === 0) {
-        if (variants && variants.length > 1) {
+        if (variants && variants.length > 1 && !sessEx.swapFrom) {
           head += `<div class="ex-variants">${variants.map(v => `<button type="button" class="ex-variant-chip ss-variant-chip${v.id === sessEx.exerciseId ? ' on' : ''}" data-vid="${esc(v.id)}">${esc((v.name || '').replace(/_/g, ' '))}</button>`).join('')}</div>`;
         }
+        head += swapRowHTML(swaps, sessEx.exerciseId, ' ss-swap-chip');
         const prevSets = prev ? prev.sets.filter(s => s.seconds != null || s.weight != null || s.reps != null) : [];
         const prevText = prevSets.length ? prevSets.map(s => s.seconds != null ? `${s.seconds}s` : `${s.weight}×${s.reps}`).join(', ') : 'No previous data';
         head += `<div class="ss-ex-prev">Previous: ${esc(prevText)}</div>`;
@@ -1407,18 +1459,10 @@ function renderRounds(roundsEl, g, meta, el) {
         nameEl.appendChild(gearBtn);
       }
       // Variant switch inside a superset (either/or slots stay switchable when linked).
-      exWrap.querySelectorAll('.ss-variant-chip').forEach(chip => chip.addEventListener('click', async () => {
-        const vid = chip.dataset.vid;
-        if (!vid || vid === sessEx.exerciseId) return;
-        let newUni = false;
-        try { const nd = await getExercise(vid); newUni = !!(nd && nd.isUnilateral); } catch (e) {}
-        const base = exDef.isUnilateral ? Math.max(1, Math.round(sessEx.sets.length / 2)) : sessEx.sets.length;
-        const rows = Math.max(1, base) * (newUni ? 2 : 1);
-        sessEx.exerciseId = vid; sessEx.exerciseName = ''; sessEx._prefilled = false;
-        sessEx.sets = Array.from({ length: rows }, (_, i) => ({ setNumber: i + 1, weight: null, reps: sessEx.targetReps ?? null, seconds: null, side: null, isDropSet: false, parentSetIndex: null }));
-        haptic('tap');
-        renderActiveSession(el);
-      }));
+      exWrap.querySelectorAll('.ss-variant-chip').forEach(chip => chip.addEventListener('click', () =>
+        switchSessionExercise(sessEx, exDef, chip.dataset.vid, el, false)));
+      exWrap.querySelectorAll('.ss-swap-chip').forEach(chip => chip.addEventListener('click', () =>
+        switchSessionExercise(sessEx, exDef, chip.dataset.vid, el, true)));
 
       if (slot && slot.workIdx != null) {
         // "+ drop" rides on the exercise header line (right of the name, directly

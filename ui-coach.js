@@ -9,14 +9,20 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 
 const localDateStr = (d = appNow()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 
-function readinessNoteFor(entry) {
+export function readinessNoteFor(entry) {
   if (!entry) return '';
   let note = `Today's readiness: ${readinessScore(entry)}/100 (sleep ${entry.sleep}/5, energy ${entry.energy}/5, soreness ${entry.soreness}/5, mood ${entry.mood}/5).`;
   const rec = [];
   if (entry.sleepHours != null) rec.push(`${entry.sleepHours}h sleep`);
   if (entry.hrv != null) rec.push(`HRV ${entry.hrv}ms`);
   if (entry.bodyBattery != null) rec.push(`Body Battery ${entry.bodyBattery}`);
+  if (entry.restingHr != null) rec.push(`resting HR ${entry.restingHr}`);
+  if (entry.sleepHr != null) rec.push(`avg overnight HR ${entry.sleepHr}`);
+  if (entry.respiration != null) rec.push(`respiration ${entry.respiration} brpm`);
+  if (entry.skinTemp != null) rec.push(`skin temp change ${entry.skinTemp > 0 ? '+' : ''}${entry.skinTemp}°F`);
+  if (entry.spo2 != null) rec.push(`SpO2 ${entry.spo2}%`);
   if (rec.length) note += ` This morning (from watch): ${rec.join(', ')}.`;
+  else note += ' No watch numbers today (usual; he types them in only some mornings), so judge from the 1-5 answers and the training log.';
   return note;
 }
 

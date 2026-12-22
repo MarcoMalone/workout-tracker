@@ -1,10 +1,19 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.53';
+export const APP_VERSION = '1.7.54';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.54',
+    date: '2026-12-22',
+    items: [
+      'Machine or cable taken? Cards now show a “Taken? Swap:” row with a dumbbell or band stand-in. Tapping one swaps it for this workout only; the first button switches back.',
+      'Underhand-grip lat pulldown added as the fourth grip in the pulldown rotation (close, neutral, wide, underhand).',
+      'Morning Check-In: “More from Garmin sleep” holds resting HR, overnight HR, respiration, skin temp change and SpO2. All optional.',
+    ],
+  },
   {
     v: '1.7.53',
     date: '2026-12-18',

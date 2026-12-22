@@ -290,6 +290,11 @@ button svg, .icon-inline, .set-num svg, span svg, b svg, p svg { vertical-align:
 .ex-variants { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .ex-variant-chip { font-size: 12px; font-weight: 600; color: var(--text-2); background: var(--surface-hi); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; min-height: 32px; cursor: pointer; }
 .ex-variant-chip.on { color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 700; }
+.ex-swaps { margin-bottom: 10px; }
+.ex-swaps-label { font-size: 12px; color: var(--text-2); cursor: pointer; padding: 4px 0; }
+.ex-swaps-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ex-swap-chip { font-size: 11px; font-weight: 600; color: var(--text-2); background: transparent; border: 1px dashed var(--border); border-radius: 999px; padding: 4px 10px; min-height: 30px; cursor: pointer; }
+.ex-swap-chip.on { color: var(--accent); border: 1px solid var(--accent); }
 .asym-chip { display: block; margin: 10px 0 2px; font-size: 12px; font-weight: 700; color: #e0a72e; background: rgba(224,167,46,0.12); border: 1px solid rgba(224,167,46,0.4); border-radius: var(--r-sm); padding: 7px 11px; }
 .set-row { display: flex; align-items: center; gap: 3px; padding: 6px 0; border-bottom: 1px solid var(--border); overflow: hidden; }
 .set-row.drop-set { padding-left: 12px; border-left: 2px solid var(--accent-dim); }
@@ -753,3 +758,4 @@ body.light .log-streak { color: #0b0c0e; }
 .inprog-list li { margin: 2px 0; }
 .inprog-sets { color: var(--text-3); font-size: 12px; margin-left: 4px; }
 .inprog-empty { margin: 0; font-size: 13px; color: var(--text-3); }
+.rd-more summary { cursor: pointer; margin: 14px 0 4px; }
