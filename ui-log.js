@@ -647,12 +647,12 @@ async function showReadinessCheckin(el) {
       <div id="rd-rows"></div>
       <div class="rd-recovery">
         <p class="settings-hint" style="margin:16px 0 8px">Optional — read off your watch this morning:</p>
-        <div class="rd-num-row"><label for="rd-sleephours">Sleep (hrs)</label><input type="number" inputmode="decimal" step="0.1" min="0" class="input rd-num" id="rd-sleephours" value="${existing?.sleepHours ?? ''}" placeholder="7.5"></div>
-        <div class="rd-num-row"><label for="rd-hrv">HRV (ms)</label><input type="number" inputmode="numeric" step="1" min="0" class="input rd-num" id="rd-hrv" value="${existing?.hrv ?? ''}" placeholder="—"></div>
-        <div class="rd-num-row"><label for="rd-bb">Body Battery</label><input type="number" inputmode="numeric" step="1" min="0" max="100" class="input rd-num" id="rd-bb" value="${existing?.bodyBattery ?? ''}" placeholder="0–100"></div>
+        <div class="rd-num-row"><label for="rd-sleephours">Sleep (hrs)</label><input type="number" inputmode="decimal" step="0.1" min="0" class="input rd-num" id="rd-sleephours" value="${esc(existing?.sleepHours ?? '')}" placeholder="7.5"></div>
+        <div class="rd-num-row"><label for="rd-hrv">HRV (ms)</label><input type="number" inputmode="numeric" step="1" min="0" class="input rd-num" id="rd-hrv" value="${esc(existing?.hrv ?? '')}" placeholder="—"></div>
+        <div class="rd-num-row"><label for="rd-bb">Body Battery</label><input type="number" inputmode="numeric" step="1" min="0" max="100" class="input rd-num" id="rd-bb" value="${esc(existing?.bodyBattery ?? '')}" placeholder="0–100"></div>
         <details class="rd-more"${RD_GARMIN.some(f => existing?.[f.key] != null) ? ' open' : ''}>
           <summary class="settings-hint">More from Garmin sleep (optional)</summary>
-          ${RD_GARMIN.map(f => `<div class="rd-num-row"><label for="rd-${f.key}">${f.label}</label><input type="number" inputmode="decimal" step="${f.step}" class="input rd-num" id="rd-${f.key}" value="${existing?.[f.key] ?? ''}" placeholder="${f.ph}"></div>`).join('')}
+          ${RD_GARMIN.map(f => `<div class="rd-num-row"><label for="rd-${f.key}">${f.label}</label><input type="number" inputmode="decimal" step="${f.step}" class="input rd-num" id="rd-${f.key}" value="${esc(existing?.[f.key] ?? '')}" placeholder="${f.ph}"></div>`).join('')}
         </details>
       </div>
       <button class="btn btn-primary btn-full" id="rd-save" style="margin-top:16px">Save Check-In</button>
