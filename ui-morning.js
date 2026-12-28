@@ -10,7 +10,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const LIVE_KEY = 'morningRun';
 const RUNS_KEY = 'routineRuns';
 
-export const getMorningRuns = async () => (await getSetting(RUNS_KEY)) || [];
+// Runs can come in through a restored backup, so only well-formed ones are used.
+const validRun = r => r && typeof r.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Number.isFinite(r.startedAt) && Number.isFinite(r.finishedAt) && Array.isArray(r.items);
+export const getMorningRuns = async () => { const runs = await getSetting(RUNS_KEY); return Array.isArray(runs) ? runs.filter(validRun) : []; };
 function loadLive() {
   try { const r = JSON.parse(localStorage.getItem(LIVE_KEY) || 'null'); return r && Array.isArray(r.items) ? r : null; } catch (e) { return null; }
 }

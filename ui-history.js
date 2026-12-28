@@ -153,9 +153,9 @@ export async function renderHistoryTab(el) {
           const name = item._type === 'run' ? `${icon('run', 16)} Run`
             : item._type === 'walk' ? `${icon('walk', 16)} Walk`
             : esc(item.workoutLabel ? `${item.templateName} — ${item.workoutLabel}` : item.templateName);
-          return `<div class="history-row" data-id="${item.id}" data-type="${item._type}">
+          return `<div class="history-row" data-id="${esc(item.id)}" data-type="${item._type}">
             <div><span class="history-name">${name}</span></div>
-            <div class="history-meta"><span class="history-date">${item.date}</span><span class="history-vol">${meta}</span></div>
+            <div class="history-meta"><span class="history-date">${esc(item.date)}</span><span class="history-vol">${meta}</span></div>
           </div>`;
         }).join('');
     listEl.querySelectorAll('.history-row').forEach(row => {
@@ -189,7 +189,7 @@ function showDetail(el, item, type) {
       <div class="detail-header">
         <button class="btn btn-ghost" id="back-btn">${icon('backArrow', 15)} Back</button>
         <h2>${esc(displayName(item.workoutLabel ? `${item.templateName} — ${item.workoutLabel}` : item.templateName))}</h2>
-        <span class="history-date">${item.date}</span>
+        <span class="history-date">${esc(item.date)}</span>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
         <button class="btn btn-ghost" id="share-session-btn" style="flex:1;font-size:12px;min-width:80px">${icon('upload', 15)} Share</button>
@@ -198,7 +198,7 @@ function showDetail(el, item, type) {
         <button class="btn btn-ghost" id="delete-session-btn" style="flex:1;font-size:12px;min-width:80px;color:var(--danger);border-color:rgba(224,82,82,0.3)">${icon('trash', 15)} Delete</button>
       </div>
       <div id="date-edit-row" style="display:none;gap:8px;margin-bottom:12px;align-items:center">
-        <input type="date" class="input" id="date-input" value="${item.date}" style="flex:1;font-size:15px">
+        <input type="date" class="input" id="date-input" value="${esc(item.date)}" style="flex:1;font-size:15px">
         <button class="btn btn-primary" id="save-date-btn" style="min-height:40px">Save</button>
         <button class="btn btn-ghost" id="cancel-date-btn" style="min-height:40px">Cancel</button>
       </div>
@@ -415,7 +415,7 @@ function showCardioDetail(el, item, type) {
       <div class="detail-header">
         <button class="btn btn-ghost" id="back-btn">${icon('backArrow', 15)} Back</button>
         <h2>${title}</h2>
-        <span class="history-date">${item.date}</span>
+        <span class="history-date">${esc(item.date)}</span>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
         <button class="btn btn-ghost" id="copy-notes-btn" style="flex:1;font-size:12px;min-width:80px">${icon('copy', 15)} Notes</button>
@@ -423,7 +423,7 @@ function showCardioDetail(el, item, type) {
         <button class="btn btn-ghost" id="delete-cardio-btn" style="flex:1;font-size:12px;min-width:80px;color:var(--danger);border-color:rgba(224,82,82,0.3)">${icon('trash', 15)} Delete</button>
       </div>
       <div id="date-edit-row" style="display:none;gap:8px;margin-bottom:12px;align-items:center">
-        <input type="date" class="input" id="date-input" value="${item.date}" style="flex:1;font-size:15px">
+        <input type="date" class="input" id="date-input" value="${esc(item.date)}" style="flex:1;font-size:15px">
         <button class="btn btn-primary" id="save-date-btn" style="min-height:40px">Save</button>
         <button class="btn btn-ghost" id="cancel-date-btn" style="min-height:40px">Cancel</button>
       </div>
