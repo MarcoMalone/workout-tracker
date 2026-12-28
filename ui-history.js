@@ -5,6 +5,7 @@ import { parseDuration, computeRunPace, computeWalkDistance, formatMinSec, forma
 import { icon } from './icons.js';
 import { renderRunGraphs, renderRunDebrief } from './ui-run-detail.js';
 import { cardioBlockHTML, wireCardioBlock, cardioMinutes } from './cardio.js';
+import { showShareSheet } from './share-pdf.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -187,6 +188,7 @@ function showDetail(el, item, type) {
         <span class="history-date">${item.date}</span>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
+        <button class="btn btn-ghost" id="share-session-btn" style="flex:1;font-size:12px;min-width:80px">${icon('upload', 15)} Share</button>
         <button class="btn btn-ghost" id="copy-notes-btn" style="flex:1;font-size:12px;min-width:80px">${icon('copy', 15)} Notes</button>
         <button class="btn btn-ghost" id="edit-date-btn" style="flex:1;font-size:12px;min-width:80px">${icon('calendar', 15)} Date</button>
         <button class="btn btn-ghost" id="delete-session-btn" style="flex:1;font-size:12px;min-width:80px;color:var(--danger);border-color:rgba(224,82,82,0.3)">${icon('trash', 15)} Delete</button>
@@ -232,6 +234,10 @@ function showDetail(el, item, type) {
     });
   };
   renderDetailCardio();
+  el.querySelector('#share-session-btn').addEventListener('click', () => {
+    const { _type, ...session } = item;
+    showShareSheet(session);
+  });
   const sessionNotesEl = el.querySelector('#detail-session-notes');
   sessionNotesEl.addEventListener('change', async () => {
     item.sessionNotes = sessionNotesEl.value;

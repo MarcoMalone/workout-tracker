@@ -5,3 +5,4 @@ node_modules/
 
 # Claude Code hook/worker scratch state — machine-local, never shared
 .claude/
+share-samples/

@@ -1,10 +1,17 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.54';
+export const APP_VERSION = '1.7.55';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.55',
+    date: '2026-12-28',
+    items: [
+      'Share a workout: open it in History and tap Share. It makes a one-page PDF (dark, like the app) with every exercise, set and weight, and opens your phone’s share menu so you can text it. Switches let you add PT exercises, changes and PRs, or your notes; all start off.',
+    ],
+  },
   {
     v: '1.7.54',
     date: '2026-12-22',

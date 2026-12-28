@@ -759,3 +759,5 @@ body.light .log-streak { color: #0b0c0e; }
 .inprog-sets { color: var(--text-3); font-size: 12px; margin-left: 4px; }
 .inprog-empty { margin: 0; font-size: 13px; color: var(--text-3); }
 .rd-more summary { cursor: pointer; margin: 14px 0 4px; }
+.share-opt { display: flex; align-items: center; gap: 10px; font-size: 15px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.share-opt input { width: 20px; height: 20px; accent-color: var(--accent); }
