@@ -1,7 +1,9 @@
-// Morning routine: the home card, the one-exercise-at-a-time timer, and the summary.
-import { getSetting, setSetting } from './db.js';
-import { MORNING_SECTIONS, newRun, itemMs, totalMs, pauseRun, resumeRun, markRun, jumpRun, finishRun, doneItems, runAsSession, averageMs, sectionTimes, clock } from './morning.js';
+// Daily routine: the home card, today's plan, the one-exercise-at-a-time timer, and the
+// summary.
+import { getSetting, setSetting, getGoals, getGoalChecks, getAllSessions, getTemplates } from './db.js';
+import { runSections, newRun, itemMs, totalMs, pauseRun, resumeRun, markRun, jumpRun, finishRun, doneItems, runAsSession, averageMs, sectionTimes, clock } from './morning.js';
 import { appDayKey } from './appday.js';
+import { buildPlan, suggestWorkout, setRounds, LIMITS } from './plan.js';
 import { haptic } from './haptics.js';
 import { acquire, release } from './wakelock.js';
 import { toast, confirmSheet } from './ui-feedback.js';
@@ -20,22 +22,73 @@ function saveLive(run) {
   try { run ? localStorage.setItem(LIVE_KEY, JSON.stringify(run)) : localStorage.removeItem(LIVE_KEY); } catch (e) {}
 }
 
+const OPTS_KEY = 'planOpts';
+// "Tired" and "threw yesterday" last one day; the time limit is remembered.
+async function getOpts(today) {
+  const o = (await getSetting(OPTS_KEY)) || {};
+  const sameDay = o.date === today;
+  return { date: today, limit: LIMITS.includes(o.limit) ? o.limit : 30, tired: sameDay && !!o.tired, threw: sameDay && !!o.threw };
+}
+const slotNow = () => { const h = new Date().getHours(); return h >= 17 || h < 4 ? 'night' : 'morning'; };
+
+// Today's plan and suggested lift, worked out from what is saved on this phone.
+export async function loadPlan(slot = slotNow()) {
+  const today = appDayKey();
+  const [runs, goals, checks, sessions, templates, opts] = await Promise.all([getMorningRuns(), getGoals(), getGoalChecks(), getAllSessions(200), getTemplates(), getOpts(today)]);
+  return { plan: buildPlan({ runs, goals, checks, sessions }, today, opts, slot), workout: suggestWorkout(sessions, templates, today, opts), opts, runs };
+}
+
+const mins = sec => `${Math.max(1, Math.round(sec / 60))} min`;
+const TITLES = { morning: 'This morning', night: 'Tonight' };
+
 // onDone(session): tick the PT checklists. onExit(): go back to the Log home.
-export async function renderMorningCard(box, el, { onDone, onExit }) {
+export async function renderMorningCard(box, el, cb) {
   if (!box) return;
   const live = loadLive();
-  const last = (await getMorningRuns()).slice().sort((a, b) => b.startedAt - a.startedAt)[0];
+  const { plan, workout, runs } = await loadPlan();
+  const did = runs.find(r => r.date === plan.date && (r.slot || 'morning') === plan.slot);
+  const must = plan.sections[0];
   const sub = live ? `In progress · ${doneItems(live).length} done`
-    : last ? `Last time: ${clock(totalMs(last, last.finishedAt))} · ${doneItems(last).length} exercises` : 'Times each exercise as you go';
-  box.innerHTML = `<div class="card mr-card"><div><span class="rd-label">Morning routine</span><span class="rd-sub">${esc(sub)}</span></div>
-    <div class="mr-card-btns">${last && !live ? '<button class="btn btn-ghost rd-btn" id="mr-last">Times</button>' : ''}<button class="btn btn-primary rd-btn" id="mr-start">${live ? 'Resume' : 'Start'}</button></div></div>`;
-  box.querySelector('#mr-last')?.addEventListener('click', () => showMorningSummary(last, onExit));
-  box.querySelector('#mr-start').addEventListener('click', async () => {
-    const now = Date.now();
-    const run = loadLive() || newRun(now, appDayKey(), crypto.randomUUID());
-    saveLive(run);
-    runScreen(el, run, averageMs(await getMorningRuns()), { onDone, onExit });
+    : did ? `Done in ${clock(totalMs(did, did.finishedAt))} · ${doneItems(did).length} exercises`
+      : `Must do: ${must.items.length} exercises, about ${mins(plan.mustSec)}`;
+  box.innerHTML = `<div class="card mr-card"><div><span class="rd-label">${live ? 'Routine' : TITLES[plan.slot]}</span><span class="rd-sub">${esc(sub)}</span>
+    ${workout ? `<span class="rd-sub">Lift: ${esc(workout.text)}</span>` : ''}</div>
+    <button class="btn btn-primary rd-btn" id="mr-start">${live ? 'Resume' : 'See plan'}</button></div>`;
+  box.querySelector('#mr-start').addEventListener('click', () => {
+    const run = loadLive();
+    if (run) runScreen(el, run, averageMs(runs), cb); else planScreen(el, plan.slot, cb);
   });
+}
+
+async function planScreen(el, slot, cb) {
+  const { plan, workout, opts, runs } = await loadPlan(slot);
+  const set = async patch => { await setSetting(OPTS_KEY, { ...opts, ...patch }); planScreen(el, slot, cb); };
+  const chip = (id, label, on) => `<button class="mr-chip${on ? ' on' : ''}" id="${id}" aria-pressed="${on}">${label}</button>`;
+  el.scrollTop = 0;
+  el.innerHTML = `<div class="screen mr-screen">
+    <div class="mr-head"><button class="btn btn-ghost mr-small" id="mp-home">Home</button>
+      <div class="mr-chips">${chip('mp-morning', 'Morning', slot === 'morning')}${chip('mp-night', 'Night', slot === 'night')}</div></div>
+    <h1 class="tab-title" style="margin:8px 0 10px">${TITLES[slot]}</h1>
+    ${slot === 'morning' ? `<div class="mr-chips">${LIMITS.map(n => chip(`mp-l${n}`, `${n} min`, opts.limit === n)).join('')}</div>` : ''}
+    <div class="mr-chips">${chip('mp-tired', 'Tired today', opts.tired)}${chip('mp-threw', 'Threw yesterday', opts.threw)}</div>
+    ${workout ? `<div class="card mr-lift"><b>${workout.done || workout.rest ? '' : "Today's lift: "}${esc(workout.text)}</b>${workout.why ? `<span>${esc(workout.why)}</span>` : ''}</div>` : ''}
+    ${plan.notes.map(n => `<p class="mr-note">${esc(n)}</p>`).join('')}
+    <button class="btn btn-primary btn-full mr-done" id="mp-start">Start</button>
+    ${plan.sections.map(s => `<p class="section-title mr-st">${esc(s.title)}${s.id === 'must' ? ` · about ${mins(plan.mustSec)}` : ''}</p>
+      ${s.id === 'must' && plan.mustSec > plan.limitSec + 30 ? `<p class="mr-note">Your required work alone runs past ${mins(plan.limitSec)}.</p>` : ''}
+      ${s.items.map(it => `<div class="mr-item"><span>${esc(it.name)}${it.dose ? `<small>${esc(it.dose)}</small>` : ''}</span><span>${clock(it.est * 1000)}</span></div>`).join('')}`).join('')}
+    <p class="mr-note" style="margin-top:16px">${plan.timed ? 'Times are your own averages where you have timed an exercise.' : 'Times are estimates until you time a run.'}</p>
+    ${slot === 'morning' ? '<button class="btn btn-ghost btn-full" id="mp-full">Time the full routine instead</button>' : ''}</div>`;
+  const on = (id, fn) => el.querySelector(id)?.addEventListener('click', fn);
+  on('#mp-home', () => cb.onExit());
+  on('#mp-morning', () => planScreen(el, 'morning', cb));
+  on('#mp-night', () => planScreen(el, 'night', cb));
+  LIMITS.forEach(n => on(`#mp-l${n}`, () => set({ limit: n })));
+  on('#mp-tired', () => set({ tired: !opts.tired }));
+  on('#mp-threw', () => set({ threw: !opts.threw }));
+  const start = p => { const run = newRun(Date.now(), appDayKey(), crypto.randomUUID(), p); saveLive(run); runScreen(el, run, averageMs(runs), cb); };
+  on('#mp-start', () => start(plan));
+  on('#mp-full', () => start(null));
 }
 
 function runScreen(el, run, avg, cb) {
@@ -43,7 +96,7 @@ function runScreen(el, run, avg, cb) {
   el.scrollTop = 0;
   const now = Date.now();
   const cur = run.cur != null ? run.items[run.cur] : null;
-  const section = cur && MORNING_SECTIONS.find(s => s.id === cur.section);
+  const section = cur && runSections(run).find(s => s.id === cur.section);
   const paused = run.pausedAt != null;
   el.innerHTML = `
     <div class="screen mr-screen">
@@ -54,12 +107,13 @@ function runScreen(el, run, avg, cb) {
         <div class="mr-sec">${esc(section.title)}</div>
         <h2 class="mr-name">${esc(cur.name)}</h2>
         ${cur.dose ? `<p class="mr-dose">${esc(cur.dose)}</p>` : ''}
+        ${cur.rounds ? `<div class="mr-chips mr-center">${[2, 3].map(n => `<button class="mr-chip${cur.rounds === n ? ' on' : ''}" data-rounds="${n}">${n} rounds</button>`).join('')}</div>` : ''}
         <div class="mr-clock${paused ? ' paused' : ''}" id="mr-clock">${clock(itemMs(run, run.cur, now))}</div>
-        <p class="mr-avg">${paused ? 'Paused' : avg[cur.key] ? `Usually ${clock(avg[cur.key])}` : 'First time'}</p>
+        <p class="mr-avg">${paused ? 'Paused' : avg[cur.key] ? `Usually ${clock(avg[cur.key] * (cur.scale || 1))}` : 'First time'}</p>
         <button class="btn btn-primary btn-full mr-done" id="mr-done">Done, next</button>
         <div class="mr-row"><button class="btn btn-ghost" id="mr-pause">${paused ? 'Resume' : 'Pause'}</button><button class="btn btn-ghost" id="mr-skip">Skip</button></div>
       </div>` : `<div class="card mr-now"><h2 class="mr-name">That's everything</h2><p class="mr-dose">Tap Finish to save your times.</p></div>`}
-      ${MORNING_SECTIONS.map(s => `<p class="section-title mr-st">${esc(s.title)}</p>${run.items.map((it, i) => it.section !== s.id ? '' :
+      ${runSections(run).map(s => `<p class="section-title mr-st">${esc(s.title)}</p>${run.items.map((it, i) => it.section !== s.id ? '' :
         `<button class="mr-item ${i === run.cur ? 'cur' : it.status || ''}" data-i="${i}"><span>${esc(it.name)}</span><span>${it.status === 'skip' ? 'skipped' : it.status === 'done' ? clock(it.ms) : i === run.cur ? 'now' : ''}</span></button>`).join('')}`).join('')}
       <button class="btn btn-ghost btn-full mr-discard" id="mr-discard">Discard this run</button>
     </div>`;
@@ -75,6 +129,7 @@ function runScreen(el, run, avg, cb) {
   on('#mr-done', () => step(t => markRun(run, t, 'done')));
   on('#mr-skip', () => step(t => markRun(run, t, 'skip')));
   on('#mr-pause', () => step(t => (run.pausedAt != null ? resumeRun(run, t) : pauseRun(run, t))));
+  root.querySelectorAll('[data-rounds]').forEach(b => b.addEventListener('click', () => step(() => setRounds(cur, Number(b.dataset.rounds)))));
   root.querySelectorAll('.mr-item').forEach(b => b.addEventListener('click', () => step(t => jumpRun(run, t, Number(b.dataset.i)))));
   on('#mr-home', () => { clearInterval(timer); cb.onExit(); });
   on('#mr-discard', async () => {
@@ -100,7 +155,7 @@ export function showMorningSummary(run, onChange) {
   const overlay = document.getElementById('modal-overlay');
   overlay.classList.remove('hidden');
   overlay.innerHTML = `<div class="modal-sheet">
-    <h2 class="modal-title" style="margin-bottom:2px">Morning routine</h2>
+    <h2 class="modal-title" style="margin-bottom:2px">${run.slot === 'night' ? 'Night' : 'Morning'} routine</h2>
     <p class="settings-hint">${esc(run.date)} · ${clock(totalMs(run, run.finishedAt))} total · ${doneItems(run).length} exercises</p>
     ${sectionTimes(run).filter(s => s.ms > 0 || s.done).map(s => `<div class="mr-sumsec"><b>${esc(s.title)}</b><b>${clock(s.ms)}</b></div>
       ${run.items.filter(it => it.section === s.id && it.status === 'done').map(it => `<div class="mr-sumrow"><span>${esc(it.name)}</span><span>${clock(it.ms)}</span></div>`).join('')}`).join('')}

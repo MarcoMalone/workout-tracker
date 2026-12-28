@@ -787,3 +787,13 @@ body.light .log-streak { color: #0b0c0e; }
 .mr-sumsec, .mr-sumrow { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 14px; }
 .mr-sumsec { margin-top: 10px; border-bottom: 1px solid var(--border); font-size: 15px; }
 .mr-sumrow { color: var(--text-2); }
+.mr-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.mr-head .mr-chips { margin: 0; }
+.mr-center { justify-content: center; margin: 10px 0 0; }
+.mr-chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.mr-chip.on { background: var(--accent); border-color: var(--accent); color: var(--volt-ink); }
+.mr-lift { padding: 12px 14px; margin: 8px 0; font-size: 15px; }
+.mr-lift span { display: block; font-size: 13px; color: var(--text-2); margin-top: 2px; }
+.mr-note { font-size: 13px; color: var(--text-2); margin: 6px 0; }
+div.mr-item { cursor: default; padding: 8px 0; }
+.mr-item small { display: block; font-size: 12px; color: var(--text-2); font-weight: 400; margin-top: 2px; }

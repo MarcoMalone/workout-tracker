@@ -31,6 +31,12 @@ describe('morning routine timer', () => {
     expect(r.items[0].ms).toBe(2 * MIN);
     expect(r.items[last].ms).toBe(2 * MIN);
   });
+  it('must-do items jumped over come before optional ones', () => {
+    const mk = key => ({ key, name: key, exerciseIds: [] });
+    const r = newRun(0, 'd', 'a', { slot: 'morning', sections: [{ id: 'must', title: 'M', items: [mk('a'), mk('b')] }, { id: 't1', title: 'T', items: [mk('c')] }] });
+    jumpRun(r, 1, 1); markRun(r, 2, 'done');
+    expect(r.items[r.cur].key).toBe('a');
+  });
   it('unmarked and skipped exercises are not done and do not tick or average', () => {
     const r = newRun(0, 'd', 'a');
     markRun(r, MIN, 'done'); markRun(r, 2 * MIN, 'skip');

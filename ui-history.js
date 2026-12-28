@@ -111,7 +111,7 @@ export async function renderHistoryTab(el) {
     ...sessions.map(s => ({ ...s, _type: 'workout' })),
     ...runs.map(r => ({ ...r, _type: 'run', bodyPartGroup: 'legs' })),
     ...walks.map(w => ({ ...w, _type: 'walk', bodyPartGroup: 'legs' })),
-    ...mornings.map(m => ({ ...m, _type: 'morning', templateName: 'Morning routine' }))
+    ...mornings.map(m => ({ ...m, _type: 'morning', templateName: m.slot === 'night' ? 'Night routine' : 'Morning routine' }))
   ].sort((a, b) => b.date.localeCompare(a.date)).filter(item => {
     if (item._type !== 'workout') return true;
     // A live session has a meaningful gap between startedAt and finishedAt (>30s).

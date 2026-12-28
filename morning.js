@@ -26,7 +26,7 @@ export const MORNING_SECTIONS = [
     ['kneeling', 'Kneeling hip adductor stretch', '2 × 30 sec. On your must-do PT list', ['ex-kneeling-hip-flexor-stretch']],
     ['thomas', 'Thomas hip flexor stretch', '2 × 30 sec. On your must-do PT list', ['ex-thomas-stretch']],
     ['pigeon', 'Pigeon stretch', 'On your must-do PT list', ['ex-modified-pigeon']],
-    ['overcoming', 'Overcoming isometrics, ER and IR', '10 × 10 sec each way', ['ex-overcoming-iso-er-ir']],
+    ['overcoming', 'Overcoming isometrics, ER and IR', '3 × 10 sec each way, all-out into the wall', ['ex-overcoming-iso-er-ir']],
     ['pronation', 'Wrist pronation, dumbbell', '5 lb, 10 sec holds, 2 sets', ['ex-wrist-pronation-db']],
     ['brachio', 'Brachioradialis holds', 'Hammer grip, then pronation: 3 × 30 sec each at 50-70%', ['ex-brachioradialis-iso']],
     ['bander', 'Band ER, elbow at your side'], ['bandir', 'Band 90/90 internal rotation'], ['band9er', 'Band 90/90 external rotation'],
@@ -42,6 +42,8 @@ export const MORNING_GOAL_LINKS = {
   '90/90 hip switches': 'ex-9090-switches',
   'open books': 'ex-open-books',
   "world's greatest stretch": 'ex-worlds-greatest',
+  'postural ball series': 'ex-postural-ball',
+  'radial nerve glides': 'ex-radial-nerve-glides',
 };
 export function linkMorningGoals(goals) {
   let changed = false;
@@ -54,10 +56,14 @@ export function linkMorningGoals(goals) {
   return changed;
 }
 
-export function newRun(now, date, id) {
-  const items = MORNING_SECTIONS.flatMap(s => s.items.map(([key, name, dose = '', exerciseIds = []]) =>
-    ({ key, name, dose, exerciseIds, section: s.id, status: null, ms: 0 })));
-  return { id, date, startedAt: now, finishedAt: null, pausedAt: null, pausedMs: 0, cur: 0, curSince: now, items };
+// With a plan (see plan.js) the run follows it; without one it is the full routine, for
+// timing everything once.
+const FULL = MORNING_SECTIONS.map(s => ({ id: s.id, title: s.title, items: s.items.map(([key, name, dose = '', exerciseIds = []]) => ({ key, name, dose, exerciseIds })) }));
+export const runSections = run => run.sections || FULL;
+export function newRun(now, date, id, plan = null) {
+  const secs = plan ? plan.sections : FULL;
+  const items = secs.flatMap(s => s.items.map(it => ({ ...it, section: s.id, status: null, ms: 0 })));
+  return { id, date, slot: plan ? plan.slot : 'morning', sections: secs.map(({ id: sid, title }) => ({ id: sid, title })), startedAt: now, finishedAt: null, pausedAt: null, pausedMs: 0, cur: 0, curSince: now, items };
 }
 
 // Move the running item's clock up to now. Clocks are timestamps, not ticks, so a
@@ -81,7 +87,8 @@ export function resumeRun(run, now) {
   run.pausedAt = null;
   run.curSince = now;
 }
-// Done or skipped: go to the next open item below, else back to any left open above.
+// Done or skipped: finish this section, then go to the first item still open, so must-do
+// work jumped over comes before anything optional.
 export function markRun(run, now, status) {
   if (run.cur == null) return;
   resumeRun(run, now);
@@ -90,7 +97,7 @@ export function markRun(run, now, status) {
   run.items[i].status = status;
   const open = k => run.items[k].status == null;
   const order = [...run.items.keys()];
-  const next = order.slice(i + 1).find(open) ?? order.slice(0, i).find(open);
+  const next = order.slice(i + 1).find(k => open(k) && run.items[k].section === run.items[i].section) ?? order.find(open);
   run.cur = next ?? null;
 }
 // Jump to any item; one already marked is reopened and its clock carries on.
@@ -118,12 +125,12 @@ export function averageMs(runs) {
   const acc = {};
   for (const r of runs || []) for (const it of doneItems(r)) {
     const a = acc[it.key] || (acc[it.key] = { sum: 0, n: 0 });
-    a.sum += it.ms; a.n++;
+    a.sum += it.ms / (it.scale || 1); a.n++; // 2 of 3 Copenhagen rounds count as a full-length estimate
   }
   return Object.fromEntries(Object.entries(acc).map(([k, a]) => [k, a.sum / a.n]));
 }
 export function sectionTimes(run) {
-  return MORNING_SECTIONS.map(s => {
+  return runSections(run).map(s => {
     const items = run.items.filter(it => it.section === s.id);
     return { id: s.id, title: s.title, done: items.filter(it => it.status === 'done').length, total: items.length, ms: items.reduce((n, it) => n + it.ms, 0) };
   });
@@ -135,5 +142,5 @@ export function clock(ms) {
 export function morningNoteFor(runs) {
   const recent = (runs || []).slice().sort((a, b) => b.startedAt - a.startedAt).slice(0, 3);
   if (!recent.length) return '';
-  return `Morning mobility routine (light work, not lifting):\n${recent.map(r => `- ${r.date}: ${Math.round(totalMs(r, r.finishedAt) / 60000)} min; did ${doneItems(r).map(it => it.name).join(', ') || 'nothing'}`).join('\n')}`;
+  return `Mobility and PT routine (light work, not lifting):\n${recent.map(r => `- ${r.date}${r.slot === 'night' ? ' night' : ''}: ${Math.round(totalMs(r, r.finishedAt) / 60000)} min; did ${doneItems(r).map(it => it.name).join(', ') || 'nothing'}`).join('\n')}`;
 }

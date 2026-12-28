@@ -520,6 +520,7 @@ export async function migrateNewTemplates() {
   await ensurePitchingDec18();
   await ensureUnderhandPulldown();
   await ensureMorningLinks();
+  await ensureIsoDose();
 }
 
 // One-time (1.7.47): Marco's daily PT as ONE checklist goal on the Log home. A day counts
@@ -1264,4 +1265,14 @@ async function ensurePitchingDec18() {
 async function ensureMorningLinks() {
   const goals = (await getSetting('goals')) || [];
   if (linkMorningGoals(goals)) await setSetting('goals', goals);
+}
+
+// Dec 28: Marco's overcoming isometrics are 30 sec each way, morning and night.
+const ISO_DOSE_KEY = 'goalSync_isoDose_2026_12_28';
+async function ensureIsoDose() {
+  if (await getSetting(ISO_DOSE_KEY)) return;
+  const goals = (await getSetting('goals')) || [];
+  const it = goals.flatMap(g => g.items || []).find(x => x.detail === '10 × 10 sec each way, all-out into the wall');
+  if (it) { it.detail = '3 × 10 sec each way, all-out into the wall. Morning and night'; await setSetting('goals', goals); }
+  await setSetting(ISO_DOSE_KEY, true);
 }

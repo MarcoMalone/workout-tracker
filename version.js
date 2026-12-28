@@ -1,10 +1,19 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.56';
+export const APP_VERSION = '1.7.57';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.57',
+    date: '2026-12-28',
+    items: [
+      'Daily plan: the Log screen shows what you must do this morning, then optional exercises in three tiers, most due first. It uses your times, your PT ticks and yesterday’s workout, fits 15, 30 or 45 minutes, and suggests today’s lift.',
+      'A night plan after 5 pm: isometrics, wrist care, flex bar, then the stretches you missed.',
+      'Tap Tired or Threw yesterday and the plan adjusts. Copenhagens can be 2 or 3 rounds.',
+    ],
+  },
   {
     v: '1.7.56',
     date: '2026-12-28',
