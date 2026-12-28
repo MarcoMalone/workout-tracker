@@ -4,6 +4,7 @@ import { readinessScore, computeACWR, painSummary, checklistStatus, dueItems } f
 import { icon } from './icons.js';
 import { toast, confirmSheet } from './ui-feedback.js';
 import { appNow } from './appday.js';
+import { morningNoteFor } from './morning.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -145,13 +146,13 @@ export async function renderCoachTab(el) {
     let statusNote = '';
     const advice = await runCoach(el, '#pre-ask-btn', '#pre-response', async () => {
       const today = localDateStr();
-      const [health, readiness, goals, goalLog, painLog, allSessions, runs, walks, goalChecks] = await Promise.all([
+      const [health, readiness, goals, goalLog, painLog, allSessions, runs, walks, goalChecks, mornings] = await Promise.all([
         getSetting('healthContext'), getReadiness(today), getGoals(), getGoalLog(), getPainLog(),
-        getAllSessions(200), getRunLogs(50), getWalkLogs(50), getGoalChecks()
+        getAllSessions(200), getRunLogs(50), getWalkLogs(50), getGoalChecks(), getSetting('routineRuns')
       ]);
       const acwr = computeACWR(allSessions, runs, walks);
       const acwrNote = acwr.hasBaseline ? `Training load (ACWR): ${acwr.ratio.toFixed(2)} — ${acwr.zone} (0.8-1.3 is the safe zone).` : '';
-      statusNote = [readinessNoteFor(readiness), acwrNote, painSummary(painLog), goalsNoteFor(goals, goalLog, today, goalChecks)].filter(Boolean).join('\n\n');
+      statusNote = [readinessNoteFor(readiness), acwrNote, painSummary(painLog), goalsNoteFor(goals, goalLog, today, goalChecks), morningNoteFor(mornings)].filter(Boolean).join('\n\n');
       return buildPreWorkoutContext(recentAcrossParts(allSessions), note, health, statusNote, runs.slice(0, 6));
     }, apiKey, 700); // room for the advice plus a session outline
     if (advice) {

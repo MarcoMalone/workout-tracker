@@ -761,3 +761,29 @@ body.light .log-streak { color: #0b0c0e; }
 .rd-more summary { cursor: pointer; margin: 14px 0 4px; }
 .share-opt { display: flex; align-items: center; gap: 10px; font-size: 15px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .share-opt input { width: 20px; height: 20px; accent-color: var(--accent); }
+.mr-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; margin-top: 12px; }
+.mr-card .rd-label, .mr-card .rd-sub { display: block; }
+.mr-card-btns { display: flex; gap: 8px; flex-shrink: 0; }
+.mr-head { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 2; }
+.mr-small { min-height: 40px; font-size: 14px; }
+.mr-total { text-align: center; font-size: 22px; font-weight: 800; }
+.mr-total small { display: block; font-size: 11px; font-weight: 600; color: var(--text-2); }
+.mr-now { padding: 18px; text-align: center; margin: 8px 0 18px; }
+.mr-sec { font-size: 13px; color: var(--text-2); }
+.mr-name { font-size: 24px; line-height: 1.15; margin: 6px 0; }
+.mr-dose { font-size: 15px; color: var(--text-2); }
+.mr-clock { font-size: 64px; font-weight: 800; line-height: 1.1; color: var(--accent); margin-top: 10px; }
+.mr-clock.paused { color: var(--text-3); }
+.mr-avg { font-size: 13px; color: var(--text-2); margin-bottom: 14px; }
+.mr-done { min-height: 64px; font-size: 18px; }
+.mr-row { display: flex; gap: 8px; margin-top: 8px; }
+.mr-row .btn { flex: 1; }
+.mr-st { margin-top: 18px; }
+.mr-item { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 46px; align-items: center; background: none; border: none; border-bottom: 1px solid var(--border); color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.mr-item span:last-child { color: var(--text-2); font-size: 14px; flex-shrink: 0; }
+.mr-item.cur { color: var(--accent); font-weight: 700; }
+.mr-item.done, .mr-item.skip { color: var(--text-3); }
+.mr-discard { margin-top: 20px; color: var(--danger); }
+.mr-sumsec, .mr-sumrow { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 14px; }
+.mr-sumsec { margin-top: 10px; border-bottom: 1px solid var(--border); font-size: 15px; }
+.mr-sumrow { color: var(--text-2); }

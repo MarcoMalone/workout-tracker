@@ -6,6 +6,8 @@ import { icon } from './icons.js';
 import { renderRunGraphs, renderRunDebrief } from './ui-run-detail.js';
 import { cardioBlockHTML, wireCardioBlock, cardioMinutes } from './cardio.js';
 import { showShareSheet } from './share-pdf.js';
+import { getMorningRuns, showMorningSummary } from './ui-morning.js';
+import { clock, totalMs, doneItems } from './morning.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -101,14 +103,15 @@ function detailToast(msg) {
 }
 
 export async function renderHistoryTab(el) {
-  const [sessions, runs, walks] = await Promise.all([getAllSessions(), getRunLogs(), getWalkLogs()]);
+  const [sessions, runs, walks, mornings] = await Promise.all([getAllSessions(), getRunLogs(), getWalkLogs(), getMorningRuns()]);
   // Only dedup imported sessions (startedAt is null/undefined = came from CSV import).
   // Live-logged sessions always show, even if same date+template (e.g. two sessions same day).
   const seen = new Set();
   const all = [
     ...sessions.map(s => ({ ...s, _type: 'workout' })),
     ...runs.map(r => ({ ...r, _type: 'run', bodyPartGroup: 'legs' })),
-    ...walks.map(w => ({ ...w, _type: 'walk', bodyPartGroup: 'legs' }))
+    ...walks.map(w => ({ ...w, _type: 'walk', bodyPartGroup: 'legs' })),
+    ...mornings.map(m => ({ ...m, _type: 'morning', templateName: 'Morning routine' }))
   ].sort((a, b) => b.date.localeCompare(a.date)).filter(item => {
     if (item._type !== 'workout') return true;
     // A live session has a meaningful gap between startedAt and finishedAt (>30s).
@@ -144,7 +147,7 @@ export async function renderHistoryTab(el) {
     listEl.innerHTML = filtered.length === 0
       ? '<p style="color:var(--text-3);text-align:center;padding:32px">No sessions yet</p>'
       : filtered.map(item => {
-          const meta = (item._type === 'run' || item._type === 'walk')
+          const meta = item._type === 'morning' ? `${doneItems(item).length} exercises · ${clock(totalMs(item, item.finishedAt))}` : (item._type === 'run' || item._type === 'walk')
             ? `${item.distanceMiles} mi · ${Math.round(item.durationMinutes)} min${item.startTime ? ` · ${formatClock(item.startTime)}` : ''}`
             : `${totalVolume(item)} lbs total${cardioMinutes(item) ? ` · ${Math.round(cardioMinutes(item))} min cardio` : ''}`;
           const name = item._type === 'run' ? `${icon('run', 16)} Run`
@@ -178,6 +181,7 @@ function totalVolume(session) {
 }
 
 function showDetail(el, item, type) {
+  if (type === 'morning') { showMorningSummary(item, () => renderHistoryTab(el)); return; }
   if (type === 'run' || type === 'walk') { showCardioDetail(el, item, type); return; }
   const displayName = n => (n || '').replace(/_/g, ' ');
   el.innerHTML = `

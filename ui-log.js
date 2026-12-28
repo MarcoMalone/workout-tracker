@@ -13,6 +13,7 @@ import { icon } from './icons.js';
 import { mountReferencePhoto } from './ui-exercise-photo.js';
 import { appNow, DAY_START_HOUR } from './appday.js';
 import { cardioBlockHTML, wireCardioBlock } from './cardio.js';
+import { renderMorningCard } from './ui-morning.js';
 export { groupExercises, roundSlots, leaveSuperset };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -366,6 +367,7 @@ export async function renderLogTab(el) {
       </div>
       ${todayChip}
       ${readinessCard}
+      <div id="morning-card"></div>
       <div id="daily-goals"></div>
       <div class="log-cardio-row">
         <button class="btn log-cardio-btn cardio-run" id="start-run-btn">${runIcon} Log a Run</button>
@@ -380,6 +382,10 @@ export async function renderLogTab(el) {
       </div>
     </div>
   `;
+  // Marco's own routine: only on a device that has his Daily PT list.
+  if ((await getGoals()).some(g => g.id === 'goal-daily-pt')) {
+    renderMorningCard(el.querySelector('#morning-card'), el, { onDone: tickChecklistsFromSession, onExit: () => renderLogTab(el) });
+  }
   const list = el.querySelector('#template-list');
   for (const tpl of templates) {
     const tplSessions = recent.filter(s => s.templateId === tpl.id && s.finishedAt && s.startedAt && (s.finishedAt - s.startedAt) > 60000);

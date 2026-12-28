@@ -1,0 +1,139 @@
+// Morning routine timer (Dec 28): Marco's worksheet picks, in his order, timed one by
+// one. Pure logic only (no DOM, no DB). A run is kept apart from logged workouts so
+// daily mobility never skews lifting history, volume, training load or weight prefills.
+//
+// exerciseIds link an item to the PT / Mobility checklists (see itemsCoveredBySession).
+export const MORNING_SECTIONS = [
+  { id: 'plyo', title: 'Plyo and mobility', items: [
+    ['pogo', 'Pogo jumps'], ['twists', 'Body twists'], ['waves', 'Body waves'], ['elephant', 'Elephant walks'],
+    ['squat', 'Squat holds'], ['tspine', 'Thoracic rotation', '', ['ex-open-books']], ['cossack', 'Cossack squats'],
+    ['pancake', 'Isometric pancake'], ['wgs', "World's greatest stretch", '', ['ex-worlds-greatest']], ['catcow', 'Cat cow'],
+    ['needle', 'Needle threads', '3 × 10 each side. Counts for PT', ['ex-thread-the-needle']],
+    ['ninety', '90/90 hip series', '', ['ex-9090-switches']], ['dislocates', 'Shoulder dislocations'], ['trunk', 'Trunk twists'],
+  ] },
+  { id: 'feet', title: 'Feet, ankles and calves', items: [
+    ['ball', 'Lacrosse ball on each arch'], ['kot', 'Knee over toe hold', '2 × 20 sec each leg, at end range'],
+    ['kotside', 'Knee side to side', 'Stay in the knee-over-toe position, each leg'], ['circles', 'Ankle circles', 'Both directions, each ankle'],
+    ['calf', 'Calf stretch', '20 sec each'],
+  ] },
+  { id: 'hips', title: 'Quads, adductors and glutes', items: [
+    ['reach', 'Quad reach-behind isometric'], ['baby', 'Happy baby'],
+    ['cop', 'Copenhagen + butterfly bridge', '3 rounds: right 30 sec, 10 bridges, left 30 sec', ['ex-copenhagen-hold', 'ex-butterfly-bridge']],
+    ['star', 'Side star plank', '3 × 25 sec each side', ['ex-side-star-plank']],
+  ] },
+  { id: 'extra', title: 'If you have time, top first', optional: true, items: [
+    ['seatedhip', 'Seated hip rotations', '2 × 12. On your must-do PT list', ['ex-seated-hip-rotations']],
+    ['kneeling', 'Kneeling hip adductor stretch', '2 × 30 sec. On your must-do PT list', ['ex-kneeling-hip-flexor-stretch']],
+    ['thomas', 'Thomas hip flexor stretch', '2 × 30 sec. On your must-do PT list', ['ex-thomas-stretch']],
+    ['pigeon', 'Pigeon stretch', 'On your must-do PT list', ['ex-modified-pigeon']],
+    ['overcoming', 'Overcoming isometrics, ER and IR', '10 × 10 sec each way', ['ex-overcoming-iso-er-ir']],
+    ['pronation', 'Wrist pronation, dumbbell', '5 lb, 10 sec holds, 2 sets', ['ex-wrist-pronation-db']],
+    ['brachio', 'Brachioradialis holds', 'Hammer grip, then pronation: 3 × 30 sec each at 50-70%', ['ex-brachioradialis-iso']],
+    ['bander', 'Band ER, elbow at your side'], ['bandir', 'Band 90/90 internal rotation'], ['band9er', 'Band 90/90 external rotation'],
+    ['lat', 'Lat stretch'], ['wristband', 'Wrist flexion band'],
+    ['rolls', 'Lacrosse ball roll-outs', 'Forearm, triceps, back of shoulder'], ['flexbar', 'Flex bar series', '6 directions. Skip if you do it tonight'],
+  ] },
+];
+
+// New checklist links these items rely on (added once by migrate-data.js).
+export const MORNING_GOAL_LINKS = {
+  'copenhagens with active adduction': 'ex-copenhagen-hold',
+  'thomas hip flexor stretch': 'ex-thomas-stretch',
+  '90/90 hip switches': 'ex-9090-switches',
+  'open books': 'ex-open-books',
+  "world's greatest stretch": 'ex-worlds-greatest',
+};
+export function linkMorningGoals(goals) {
+  let changed = false;
+  for (const g of goals || []) for (const it of g.items || []) {
+    const id = MORNING_GOAL_LINKS[String(it.title || '').toLowerCase()];
+    if (!id || (it.exerciseIds || []).includes(id)) continue;
+    it.exerciseIds = [...(it.exerciseIds || []), id];
+    changed = true;
+  }
+  return changed;
+}
+
+export function newRun(now, date, id) {
+  const items = MORNING_SECTIONS.flatMap(s => s.items.map(([key, name, dose = '', exerciseIds = []]) =>
+    ({ key, name, dose, exerciseIds, section: s.id, status: null, ms: 0 })));
+  return { id, date, startedAt: now, finishedAt: null, pausedAt: null, pausedMs: 0, cur: 0, curSince: now, items };
+}
+
+// Move the running item's clock up to now. Clocks are timestamps, not ticks, so a
+// locked phone or a closed app loses nothing.
+function settle(run, now) {
+  if (run.cur != null && run.pausedAt == null) run.items[run.cur].ms += Math.max(0, now - run.curSince);
+  run.curSince = now;
+}
+export function itemMs(run, i, now) {
+  const live = i === run.cur && run.pausedAt == null && run.finishedAt == null;
+  return run.items[i].ms + (live ? Math.max(0, now - run.curSince) : 0);
+}
+export function totalMs(run, now) {
+  const end = run.finishedAt ?? run.pausedAt ?? now;
+  return Math.max(0, end - run.startedAt - run.pausedMs);
+}
+export function pauseRun(run, now) { if (run.pausedAt == null) { settle(run, now); run.pausedAt = now; } }
+export function resumeRun(run, now) {
+  if (run.pausedAt == null) return;
+  run.pausedMs += now - run.pausedAt;
+  run.pausedAt = null;
+  run.curSince = now;
+}
+// Done or skipped: go to the next open item below, else back to any left open above.
+export function markRun(run, now, status) {
+  if (run.cur == null) return;
+  resumeRun(run, now);
+  settle(run, now);
+  const i = run.cur;
+  run.items[i].status = status;
+  const open = k => run.items[k].status == null;
+  const order = [...run.items.keys()];
+  const next = order.slice(i + 1).find(open) ?? order.slice(0, i).find(open);
+  run.cur = next ?? null;
+}
+// Jump to any item; one already marked is reopened and its clock carries on.
+export function jumpRun(run, now, i) {
+  if (!run.items[i] || i === run.cur) return;
+  resumeRun(run, now);
+  settle(run, now);
+  run.cur = i;
+  run.items[i].status = null;
+}
+export function finishRun(run, now) {
+  settle(run, now);
+  if (run.pausedAt != null) { run.pausedMs += now - run.pausedAt; run.pausedAt = null; }
+  run.finishedAt = now;
+  run.cur = null;
+}
+
+export const doneItems = run => (run.items || []).filter(it => it.status === 'done');
+// What the checklists need to see: the linked exercises that were marked done.
+export function runAsSession(run) {
+  return { date: run.date, exercises: doneItems(run).flatMap(it => it.exerciseIds.map(exerciseId => ({ exerciseId, sets: [{ done: true }] }))) };
+}
+// Average time per item over the runs where it was done.
+export function averageMs(runs) {
+  const acc = {};
+  for (const r of runs || []) for (const it of doneItems(r)) {
+    const a = acc[it.key] || (acc[it.key] = { sum: 0, n: 0 });
+    a.sum += it.ms; a.n++;
+  }
+  return Object.fromEntries(Object.entries(acc).map(([k, a]) => [k, a.sum / a.n]));
+}
+export function sectionTimes(run) {
+  return MORNING_SECTIONS.map(s => {
+    const items = run.items.filter(it => it.section === s.id);
+    return { id: s.id, title: s.title, done: items.filter(it => it.status === 'done').length, total: items.length, ms: items.reduce((n, it) => n + it.ms, 0) };
+  });
+}
+export function clock(ms) {
+  const s = Math.floor(Math.max(0, ms) / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(s % 60).padStart(2, '0')}`;
+}
+export function morningNoteFor(runs) {
+  const recent = (runs || []).slice().sort((a, b) => b.startedAt - a.startedAt).slice(0, 3);
+  if (!recent.length) return '';
+  return `Morning mobility routine (light work, not lifting):\n${recent.map(r => `- ${r.date}: ${Math.round(totalMs(r, r.finishedAt) / 60000)} min; did ${doneItems(r).map(it => it.name).join(', ') || 'nothing'}`).join('\n')}`;
+}

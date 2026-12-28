@@ -1,5 +1,6 @@
 import { addExercise, getExercise, addTemplate, getTemplate, deleteTemplate, getSetting, setSetting, getAllSessions, saveSession } from './db.js';
 import { DAY_START_HOUR, appDayKey } from './appday.js';
+import { linkMorningGoals } from './morning.js';
 import { rescaleChecklistLog, checklistTarget, checklistCredit } from './metrics.js';
 
 const MIGRATE_V = 6;
@@ -518,6 +519,7 @@ export async function migrateNewTemplates() {
   await ensureShoulderDec18();
   await ensurePitchingDec18();
   await ensureUnderhandPulldown();
+  await ensureMorningLinks();
 }
 
 // One-time (1.7.47): Marco's daily PT as ONE checklist goal on the Log home. A day counts
@@ -1255,4 +1257,11 @@ async function ensurePitchingDec18() {
     await addTemplate(JSON.parse(JSON.stringify(ALL_TEMPLATES.find(x => x.id === id))));
   }
   await setSetting(PITCHING_KEY, true);
+}
+
+// Dec 28: let the morning routine tick the matching PT and Mobility items. Runs on every
+// load and writes only when a link is missing, so a restored older backup gets them too.
+async function ensureMorningLinks() {
+  const goals = (await getSetting('goals')) || [];
+  if (linkMorningGoals(goals)) await setSetting('goals', goals);
 }
