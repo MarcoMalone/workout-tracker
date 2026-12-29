@@ -1,6 +1,6 @@
 import { getAllSessions, getRunLogs, getWalkLogs, getSetting, getReadiness, getGoals, saveGoals, getGoalLog, getGoalChecks, getPainLog, setPain, getExercises, addExercise, addTemplate, getTemplates } from './db.js';
 import { buildPreWorkoutContext, buildPostWorkoutContext, callClaude, buildExportSummary, buildSessionSummary, buildGoalSuggestions, buildPrescribedWorkout, buildTemplateFromPrescription, buildCheckinBuildRequest } from './claude-api.js';
-import { readinessScore, computeACWR, painSummary, checklistStatus, dueItems } from './metrics.js';
+import { readinessScore, hoursToSleep, computeACWR, painSummary, checklistStatus, dueItems } from './metrics.js';
 import { icon } from './icons.js';
 import { toast, confirmSheet } from './ui-feedback.js';
 import { appNow } from './appday.js';
@@ -16,7 +16,8 @@ export function readinessNoteFor(entry) {
   if (!entry) return '';
   let note = `Today's readiness: ${readinessScore(entry)}/100 (sleep ${entry.sleep}/5, energy ${entry.energy}/5, soreness ${entry.soreness}/5, mood ${entry.mood}/5).`;
   const rec = [];
-  if (entry.sleepHours != null) rec.push(`${entry.sleepHours}h sleep`);
+  const slept = hoursToSleep(entry.sleepHours);
+  if (slept) rec.push(`${slept.h}h ${slept.m}m sleep`);
   if (entry.hrv != null) rec.push(`HRV ${entry.hrv}ms`);
   if (entry.bodyBattery != null) rec.push(`Body Battery ${entry.bodyBattery}`);
   if (entry.restingHr != null) rec.push(`resting HR ${entry.restingHr}`);

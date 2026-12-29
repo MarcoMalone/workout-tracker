@@ -153,6 +153,8 @@ button svg, .icon-inline, .set-num svg, span svg, b svg, p svg { vertical-align:
 .rd-num-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
 .rd-num-row label { font-size: 14px; color: var(--text-2); }
 .rd-num { width: 120px; text-align: right; }
+.rd-hm { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-2); }
+.rd-hm .input { width: 64px; text-align: right; }
 
 /* Daily goals */
 .goals-head { display: flex; align-items: center; justify-content: space-between; margin: 28px 0 10px; }

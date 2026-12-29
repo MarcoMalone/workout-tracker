@@ -14,18 +14,20 @@ export const NIGHT_LIMIT = 15;
 //   must   required every morning        rest   a day off between (shoulder strength)
 //   hard   moved down when he is tired   night  part of every night
 //   stretch can fill the night list      add    loads the adductors
+//   arm    counts as Daily PT's 3rd shoulder/arm item (isometrics and pronation are the
+//          other two)                    mob    counts for the Mobility list
 const RULES = {
-  pogo: [60, 1, 4], twists: [45, 1, 4], waves: [45, 1, 4], elephant: [60, 1, 4], squat: [60, 1, 4], tspine: [60, 1, 4],
-  cossack: [75, 1, 4, 'add'], pancake: [75, 1, 4, 'add'], wgs: [90, 1, 4.5], catcow: [45, 1, 4], needle: [130, 1, 4.5],
-  ninety: [90, 1, 4.5], dislocates: [45, 1, 4], trunk: [45, 1, 4],
+  pogo: [60, 1, 4], twists: [45, 1, 4], waves: [45, 1, 4], elephant: [60, 1, 4], squat: [60, 1, 4], squattwist: [45, 1, 4], tspine: [60, 1, 4, 'mob'],
+  cossack: [75, 1, 4, 'add'], pancake: [75, 1, 4, 'add'], wgs: [90, 1, 4.5, 'mob'], catcow: [45, 1, 4], needle: [130, 1, 4.5, 'arm'],
+  dislocates: [45, 1, 4], trunk: [45, 1, 4],
   ball: [120, 2, 3, 'stretch'], kot: [100, 1, 3], kotside: [60, 1, 2.5], circles: [60, 1, 2.5], calf: [60, 2, 3, 'stretch'],
   reach: [75, 2, 3, 'stretch'], baby: [60, 2, 3, 'stretch'], cop: [330, 1, 5, 'must'], star: [180, 2, 4, 'hard'],
   seatedhip: [75, 1, 5, 'must'], kneeling: [150, 1, 5, 'must'], thomas: [150, 1, 5, 'must'], pigeon: [120, 1, 5, 'must'],
-  overcoming: [90, 1, 5, 'must night'], pronation: [120, 1, 5, 'must'], brachio: [240, 1, 2.5],
+  overcoming: [90, 1, 5, 'must night'], pronation: [120, 1, 5, 'must'], brachio: [240, 1, 2.5, 'arm'],
   bander: [75, 2, 3, 'rest'], bandir: [75, 2, 3, 'rest'], band9er: [75, 2, 3, 'rest'],
   lat: [60, 2, 3, 'stretch'], wristband: [75, 3, 2], rolls: [180, 4, 2, 'stretch'], flexbar: [300, 1, 1.5, 'night'],
-  wrist: [150, 1, 2.5, 'night'], rower: [150, 2, 3, 'rest'], postural: [180, 4, 3], wally: [90, 4, 3, 'rest'],
-  nerve: [90, 10, 2], swivels: [60, 2, 2.5],
+  wrist: [150, 1, 2.5, 'night'], rower: [150, 2, 3, 'rest arm'], postural: [180, 4, 3, 'arm'], wally: [90, 4, 3, 'rest arm'],
+  nerve: [90, 10, 2, 'arm'], swivels: [60, 2, 2.5, 'mob'],
 };
 // On the plan but not in the worksheet: the rest of his at-home PT, and wrist care.
 const EXTRA_ITEMS = [
@@ -36,6 +38,9 @@ const EXTRA_ITEMS = [
   ['nerve', 'Radial nerve glides', '3 × 10, gentle', ['ex-radial-nerve-glides']],
   ['swivels', 'Hip swivels', '', ['ex-hip-swivels']],
 ];
+// Always placed right behind its partner, never on its own.
+const AFTER = { squattwist: 'squat' };
+const RENAMED = { ninety: 'seatedhip' }; // saved runs from before Dec 29
 const COP_ROUNDS = { 2: '2 rounds: right 30 sec, 10 bridges, left 30 sec', 3: '3 rounds: right 30 sec, 10 bridges, left 30 sec' };
 export const setRounds = (it, n) => { it.rounds = n; it.dose = COP_ROUNDS[n]; it.scale = n / 3; };
 
@@ -53,7 +58,7 @@ const logged = ex => (ex.sets || []).filter(s => s && (s.done || s.weight != nul
 // Every date each item was done: timed runs, PT / Mobility ticks, and logged workouts.
 export function doneDates({ runs = [], goals = [], checks = {}, sessions = [] }) {
   const out = Object.fromEntries(CATALOG.map(it => [it.key, new Set()]));
-  for (const r of runs) for (const it of doneItems(r)) out[it.key]?.add(r.date);
+  for (const r of runs) for (const it of doneItems(r)) out[RENAMED[it.key] || it.key]?.add(r.date);
   for (const it of CATALOG) {
     if (!it.exerciseIds.length) continue;
     const ids = new Set(it.exerciseIds);
@@ -107,25 +112,30 @@ export function buildPlan(data, today, opts = {}, slot = 'morning') {
 
   // Tonight leaves out what was done today, except the arm and wrist work done twice.
   const twice = ['overcoming', 'wrist'];
+  const partners = it => CATALOG.filter(x => AFTER[x.key] === it.key);
+  const estWith = it => [it, ...partners(it)].reduce((n, x) => n + estOf(x), 0);
   const pool = CATALOG.filter(it => !night || twice.includes(it.key) || !doneToday(it))
     .filter(it => !night || has(it, 'must') || has(it, 'night') || has(it, 'stretch'));
-  const ranked = pool.map(it => ({ it, s: score(it) })).sort((a, b) => b.s - a.s || byOrder(a.it, b.it)).map(x => x.it);
+  const ranked = pool.filter(it => !AFTER[it.key]).map(it => ({ it, s: score(it) })).sort((a, b) => b.s - a.s || byOrder(a.it, b.it)).map(x => x.it);
   const must = ranked.filter(it => has(it, 'must') || (night && has(it, 'night')));
   const picked = new Set(must.map(it => it.key));
   let used = must.reduce((n, it) => n + toItem(it, estOf(it), opts).est, 0);
-  for (const it of ranked) {
-    if (picked.has(it.key) || (has(it, 'rest') && armRest)) continue;
-    const est = estOf(it);
-    if (used + est <= limit) { picked.add(it.key); used += est; }
+  const pick = it => { for (const x of [it, ...partners(it)]) picked.add(x.key); used += estWith(it); };
+  const free = it => !picked.has(it.key) && !(has(it, 'rest') && armRest);
+  // Doing the morning must-do list always finishes Daily PT, and Mobility from 30 min up
+  // (seated hip rotations are its first item), so the checklists never need separate work.
+  if (!night) {
+    ranked.filter(it => has(it, 'arm') && free(it)).slice(0, 1).forEach(pick);
+    if (limit >= 1800) ranked.filter(it => has(it, 'mob') && free(it)).slice(0, 2).forEach(pick);
   }
+  for (const it of ranked) if (free(it) && used + estWith(it) <= limit) pick(it);
   const mustItems = pool.filter(it => picked.has(it.key)).sort(byOrder).map(it => toItem(it, estOf(it), opts));
   const tiers = TIERS.map(([id, title]) => ({ id, title, items: [] }));
   let acc = 0;
   for (const it of ranked) {
     if (picked.has(it.key)) continue;
-    const est = estOf(it);
-    tiers[acc < 600 ? 0 : acc < 1200 ? 1 : 2].items.push(toItem(it, est, opts));
-    acc += est;
+    tiers[acc < 600 ? 0 : acc < 1200 ? 1 : 2].items.push(...[it, ...partners(it)].map(x => toItem(x, estOf(x), opts)));
+    acc += estWith(it);
   }
   const notes = [];
   if (!night && opts.tired) notes.push('Tired today: Copenhagens drop to 2 rounds.');

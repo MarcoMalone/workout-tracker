@@ -47,13 +47,13 @@ describe('morning routine timer', () => {
     expect(sectionTimes(r)[0]).toMatchObject({ done: 1, ms: 5 * MIN });
     expect(morningNoteFor([r])).toContain('5 min; did Pogo jumps');
   });
-  it('the core ticks one must-do PT item; adding the four on top of the extras finishes PT', () => {
+  it('the core ticks two must-do PT items; adding the extras finishes PT', () => {
     const goal = applyPtDec18({ id: 'goal-daily-pt', items: [] }, '2026-12-28');
     linkMorningGoals([goal]);
     expect(linkMorningGoals([goal])).toBe(false);
     const r = newRun(0, 'd', 'a');
     r.items.filter(i => i.section !== 'extra').forEach(i => { i.status = 'done'; });
-    expect(checklistStatus(goal, itemsCoveredBySession(goal, runAsSession(r))).reqDone).toBe(1);
+    expect(checklistStatus(goal, itemsCoveredBySession(goal, runAsSession(r))).reqDone).toBe(2);
     r.items.forEach(i => { i.status = 'done'; });
     expect(checklistStatus(goal, itemsCoveredBySession(goal, runAsSession(r))).done).toBe(true);
   });

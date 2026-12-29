@@ -1,5 +1,5 @@
 import { getTemplates, getTemplate, getExercise, getExercises, addExercise, getLastSessionForExercise, getSessionsForExercise, saveSession, getSetting, setSetting, addRunLog, addWalkLog, getRunLogs, getWalkLogs, getAllSessions, deleteTemplate, addTemplate, getReadiness, getReadinessLog, saveReadiness, getGoals, getGoalLog, saveGoals, setGoalProgress, getGoalChecks, setGoalChecked, getPainLog } from './db.js';
-import { readinessScore, goalStreak, checklistHistory, rescaleChecklistLog, parseChecklist, checklistText, checklistTarget, checklistStatus, checklistCredit, dueItems, itemsCoveredBySession, painSummary, calcE1RM, getBestE1RM, suggestProgression, computeACWR, todayStatus } from './metrics.js';
+import { readinessScore, goalStreak, checklistHistory, rescaleChecklistLog, parseChecklist, checklistText, checklistTarget, checklistStatus, checklistCredit, dueItems, itemsCoveredBySession, sameItemElsewhere, sleepToHours, hoursToSleep, painSummary, calcE1RM, getBestE1RM, suggestProgression, computeACWR, todayStatus } from './metrics.js';
 import { showHelpCenter } from './ui-help.js';
 import { switchTab } from './app.js';
 import { haptic } from './haptics.js';
@@ -527,10 +527,16 @@ async function toggleChecklistItem(goalId, itemId, el) {
   const today = localDateStr();
   const valid = new Set(g.items.map(it => it.id));
   const cur = new Set(((checks[goalId] || {})[today] || []).filter(id => valid.has(id)));
-  if (cur.has(itemId)) cur.delete(itemId); else cur.add(itemId);
+  const on = !cur.has(itemId);
+  if (on) cur.add(itemId); else cur.delete(itemId);
   // Keep the list open after the last tick so the "done" state is visible.
   checklistOpen.set(goalId, true);
   await setGoalChecked(goalId, today, [...cur], checklistCredit(g, [...cur]));
+  for (const { goal, ids } of sameItemElsewhere(goals, goalId, itemId)) {
+    const other = new Set((checks[goal.id] || {})[today] || []);
+    ids.forEach(id => (on ? other.add(id) : other.delete(id)));
+    await setGoalChecked(goal.id, today, [...other], checklistCredit(goal, [...other]));
+  }
   refreshGoals(el);
 }
 
@@ -641,6 +647,7 @@ export const RD_GARMIN = [
 async function showReadinessCheckin(el) {
   const existing = await getReadiness(localDateStr());
   const answers = { sleep: 3, energy: 3, soreness: 2, mood: 3, ...(existing || {}) };
+  const slept = hoursToSleep(existing?.sleepHours);
   const overlay = document.getElementById('modal-overlay');
   overlay.classList.remove('hidden');
   overlay.innerHTML = `
@@ -653,7 +660,7 @@ async function showReadinessCheckin(el) {
       <div id="rd-rows"></div>
       <div class="rd-recovery">
         <p class="settings-hint" style="margin:16px 0 8px">Optional — read off your watch this morning:</p>
-        <div class="rd-num-row"><label for="rd-sleephours">Sleep (hrs)</label><input type="number" inputmode="decimal" step="0.1" min="0" class="input rd-num" id="rd-sleephours" value="${esc(existing?.sleepHours ?? '')}" placeholder="7.5"></div>
+        <div class="rd-num-row"><label for="rd-sleep-h">Sleep</label><span class="rd-hm"><input type="number" inputmode="numeric" step="1" min="0" max="24" class="input" id="rd-sleep-h" value="${slept ? slept.h : ''}" placeholder="8" aria-label="Sleep hours"><span>h</span><input type="number" inputmode="numeric" step="1" min="0" max="59" class="input" id="rd-sleep-m" value="${slept ? slept.m : ''}" placeholder="0" aria-label="Sleep minutes"><span>min</span></span></div>
         <div class="rd-num-row"><label for="rd-hrv">HRV (ms)</label><input type="number" inputmode="numeric" step="1" min="0" class="input rd-num" id="rd-hrv" value="${esc(existing?.hrv ?? '')}" placeholder="—"></div>
         <div class="rd-num-row"><label for="rd-bb">Body Battery</label><input type="number" inputmode="numeric" step="1" min="0" max="100" class="input rd-num" id="rd-bb" value="${esc(existing?.bodyBattery ?? '')}" placeholder="0–100"></div>
         <details class="rd-more"${RD_GARMIN.some(f => existing?.[f.key] != null) ? ' open' : ''}>
@@ -686,7 +693,9 @@ async function showReadinessCheckin(el) {
   overlay.querySelector('#rd-save').addEventListener('click', async () => {
     const numField = id => { const v = overlay.querySelector(id).value.trim(); const n = Number(v); return v === '' || Number.isNaN(n) ? undefined : n; };
     const entry = { sleep: answers.sleep, energy: answers.energy, soreness: answers.soreness, mood: answers.mood };
-    const sh = numField('#rd-sleephours'); if (sh != null) entry.sleepHours = sh;
+    const sh = sleepToHours(overlay.querySelector('#rd-sleep-h').value, overlay.querySelector('#rd-sleep-m').value);
+    if (Number.isNaN(sh)) { showToast('Check your sleep: hours up to 24, minutes up to 59'); return; }
+    if (sh != null) entry.sleepHours = sh;
     const hrv = numField('#rd-hrv'); if (hrv != null) entry.hrv = hrv;
     const bb = numField('#rd-bb'); if (bb != null) entry.bodyBattery = bb;
     for (const f of RD_GARMIN) { const v = numField(`#rd-${f.key}`); if (v != null) entry[f.key] = v; }

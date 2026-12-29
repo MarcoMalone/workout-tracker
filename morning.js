@@ -3,13 +3,16 @@
 // daily mobility never skews lifting history, volume, training load or weight prefills.
 //
 // exerciseIds link an item to the PT / Mobility checklists (see itemsCoveredBySession).
+const OPEN_BOOKS = 'Open books (thoracic rotation)';
+const OPEN_BOOKS_HOW = 'On your side, knees bent and stacked. Swing the top arm open to the floor behind you, chest follows. 8 each side';
 export const MORNING_SECTIONS = [
   { id: 'plyo', title: 'Plyo and mobility', items: [
     ['pogo', 'Pogo jumps'], ['twists', 'Body twists'], ['waves', 'Body waves'], ['elephant', 'Elephant walks'],
-    ['squat', 'Squat holds'], ['tspine', 'Thoracic rotation', '', ['ex-open-books']], ['cossack', 'Cossack squats'],
+    ['squat', 'Squat holds', 'Rock back and forth while you hold'], ['squattwist', 'Thoracic twists in the squat hold', 'Stay down in the squat, twist to each side'],
+    ['tspine', OPEN_BOOKS, OPEN_BOOKS_HOW, ['ex-open-books']], ['cossack', 'Cossack squats'],
     ['pancake', 'Isometric pancake'], ['wgs', "World's greatest stretch", '', ['ex-worlds-greatest']], ['catcow', 'Cat cow'],
     ['needle', 'Needle threads', '3 × 10 each side. Counts for PT', ['ex-thread-the-needle']],
-    ['ninety', '90/90 hip series', '', ['ex-9090-switches']], ['dislocates', 'Shoulder dislocations'], ['trunk', 'Trunk twists'],
+    ['seatedhip', 'Seated hip rotations', '2 × 12. Counts for PT and Mobility', ['ex-seated-hip-rotations', 'ex-9090-switches']], ['dislocates', 'Shoulder dislocations'], ['trunk', 'Trunk twists'],
   ] },
   { id: 'feet', title: 'Feet, ankles and calves', items: [
     ['ball', 'Lacrosse ball on each arch'], ['kot', 'Knee over toe hold', '2 × 20 sec each leg, at end range'],
@@ -22,7 +25,6 @@ export const MORNING_SECTIONS = [
     ['star', 'Side star plank', '3 × 25 sec each side', ['ex-side-star-plank']],
   ] },
   { id: 'extra', title: 'If you have time, top first', optional: true, items: [
-    ['seatedhip', 'Seated hip rotations', '2 × 12. On your must-do PT list', ['ex-seated-hip-rotations']],
     ['kneeling', 'Kneeling hip adductor stretch', '2 × 30 sec. On your must-do PT list', ['ex-kneeling-hip-flexor-stretch']],
     ['thomas', 'Thomas hip flexor stretch', '2 × 30 sec. On your must-do PT list', ['ex-thomas-stretch']],
     ['pigeon', 'Pigeon stretch', 'On your must-do PT list', ['ex-modified-pigeon']],
@@ -39,15 +41,22 @@ export const MORNING_SECTIONS = [
 export const MORNING_GOAL_LINKS = {
   'copenhagens with active adduction': 'ex-copenhagen-hold',
   'thomas hip flexor stretch': 'ex-thomas-stretch',
-  '90/90 hip switches': 'ex-9090-switches',
-  'open books': 'ex-open-books',
+  'seated hip rotations': 'ex-seated-hip-rotations',
+  [OPEN_BOOKS.toLowerCase()]: 'ex-open-books',
   "world's greatest stretch": 'ex-worlds-greatest',
   'postural ball series': 'ex-postural-ball',
   'radial nerve glides': 'ex-radial-nerve-glides',
 };
+// Dec 29: one name per exercise everywhere. Old title -> [title, detail it had, new detail].
+const RENAMES = {
+  '90/90 hip switches': ['Seated hip rotations', '8-10 slow switches', '2×12, same as on your PT list'],
+  'open books': [OPEN_BOOKS, '8 per side', OPEN_BOOKS_HOW],
+};
 export function linkMorningGoals(goals) {
   let changed = false;
   for (const g of goals || []) for (const it of g.items || []) {
+    const to = RENAMES[String(it.title || '').toLowerCase()];
+    if (to) { it.title = to[0]; if (!it.detail || it.detail === to[1]) it.detail = to[2]; changed = true; }
     const id = MORNING_GOAL_LINKS[String(it.title || '').toLowerCase()];
     if (!id || (it.exerciseIds || []).includes(id)) continue;
     it.exerciseIds = [...(it.exerciseIds || []), id];

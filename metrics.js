@@ -409,6 +409,31 @@ export function itemsCoveredBySession(g, session) {
     .map(ex => ex.exerciseId));
   return ((g && g.items) || []).filter(it => (it.exerciseIds || []).some(id => did.has(id))).map(it => it.id);
 }
+// The same exercise on other checklists (they share an exercise link), so one tick
+// covers it everywhere. Returns [{ goal, ids }].
+export function sameItemElsewhere(goals, goalId, itemId) {
+  const item = ((goals || []).find(g => g.id === goalId)?.items || []).find(it => it.id === itemId);
+  const ids = new Set((item && item.exerciseIds) || []);
+  if (!ids.size) return [];
+  return (goals || []).filter(g => g.id !== goalId && Array.isArray(g.items))
+    .map(goal => ({ goal, ids: goal.items.filter(it => (it.exerciseIds || []).some(id => ids.has(id))).map(it => it.id) }))
+    .filter(x => x.ids.length);
+}
+
+// Sleep is typed as hours + minutes and kept as decimal hours (8 h 7 min -> 8.12).
+// null = left empty; NaN = not a real length of sleep.
+export function sleepToHours(h, m) {
+  const a = String(h ?? '').trim(), b = String(m ?? '').trim();
+  if (!a && !b) return null;
+  const hrs = Number(a || 0), mins = Number(b || 0);
+  if (!(hrs >= 0 && hrs <= 24 && mins >= 0 && mins < 60)) return NaN;
+  return Math.round((hrs + mins / 60) * 100) / 100;
+}
+export function hoursToSleep(dec) {
+  if (dec == null || dec === '' || !Number.isFinite(Number(dec))) return null;
+  const t = Math.round(Number(dec) * 60);
+  return { h: Math.floor(t / 60), m: t % 60 };
+}
 export function checklistText(items = []) {
   const lines = [];
   let group = null;

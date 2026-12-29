@@ -1,10 +1,20 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.57';
+export const APP_VERSION = '1.7.58';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.58',
+    date: '2026-12-29',
+    items: [
+      'Morning Check-In: type sleep as hours and minutes (8 h 7 min). The app does the conversion.',
+      'One name per exercise: 90/90 hip switches are now “Seated hip rotations” everywhere. Ticking it on one list ticks it on the other, and the plan lists it once. Open books say how to do them.',
+      'Finishing the morning plan’s must-do list now always finishes Daily PT, and Mobility too at 30 or 45 minutes.',
+      'Squat holds say to rock back and forth, and thoracic twists in the squat hold come right after.',
+    ],
+  },
   {
     v: '1.7.57',
     date: '2026-12-28',
