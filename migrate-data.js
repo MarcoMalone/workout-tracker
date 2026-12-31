@@ -1253,7 +1253,8 @@ async function ensurePitchingDec18() {
   if (await getSetting(PITCHING_KEY)) return;
   const thrower = await getTemplate('tpl-arm-a-thrower');
   if (thrower && Array.isArray(thrower.exercises)) await addTemplate(pitchArmA(thrower));
-  for (const id of PITCHING_TEMPLATE_IDS) {
+  // Marco's own templates: a new person's phone (no Thrower template) does not get them.
+  for (const id of thrower ? PITCHING_TEMPLATE_IDS : []) {
     if (await getTemplate(id)) continue;
     await addTemplate(JSON.parse(JSON.stringify(ALL_TEMPLATES.find(x => x.id === id))));
   }
