@@ -6,6 +6,7 @@ import { haptic } from './haptics.js';
 import { acquire as acquireWakeLock, release as releaseWakeLock, wakeLockEnabled, wakeLockSupported, wakeLockHeld } from './wakelock.js';
 import { infoBtnHTML, termSpan, wireInfo } from './help.js';
 import { toast, showToast, confirmSheet, undoToast } from './ui-feedback.js';
+import { showPasteTemplateModal } from './template-import.js';
 import { groupExercises, roundSlots, leaveSuperset } from './supersets.js';
 import { resolveVariant, isRotating } from './rotation.js';
 import { enableReorderDrag } from './reorder-drag.js';
@@ -298,6 +299,9 @@ export async function renderLogTab(el) {
   const [templates, recent, runs, walks, todayReadiness, painLog] = await Promise.all([
     getTemplates(), getAllSessions(200), getRunLogs(60), getWalkLogs(60), getReadiness(localDateStr()), getPainLog()
   ]);
+  // An example someone has logged is in use, so it sits with their own workouts.
+  const examples = templates.filter(t => t.example && !recent.some(s => s.templateId === t.id));
+  const own = templates.filter(t => !examples.includes(t));
   // Pitching days are the priority right now (Marco, 2026-12-18): list them first.
   const isPitch = t => /\(Pitching\)/.test(t.name || "") ? 1 : 0;
   templates.sort((a, b) => isPitch(b) - isPitch(a));
@@ -378,9 +382,16 @@ export async function renderLogTab(el) {
       ${lastLine}
       <div class="template-section">
         <p class="section-title">Workouts</p>
-        ${templates.length === 0 ? `<p class="tpl-empty">No workouts yet — build one below, or add starter splits / paste a template from Settings.</p>` : ''}
+        ${own.length === 0 ? `<p class="tpl-empty">None of your own yet. Add one from your notes, build one, or try an example below.</p>` : ''}
         <div class="template-list" id="template-list"></div>
-        <button class="btn btn-ghost btn-full" id="new-template-btn" style="margin-top:10px">+ New Template</button>
+        <button class="btn btn-ghost btn-full" id="add-notes-btn" style="margin-top:10px">${icon('copy', 15)} Add from my notes</button>
+        <button class="btn btn-ghost btn-full" id="new-template-btn" style="margin-top:8px">+ New Template</button>
+        ${examples.length ? `<details class="settings-collapsible" id="examples"${own.length ? '' : ' open'}>
+          <summary class="section-title" style="margin-top:18px">Marco’s workouts (examples) <span class="collapse-caret">${icon('chevronDown', 14)}</span></summary>
+          <p class="settings-hint">Use one as it is, or tap its gear to change it and make it yours. The gear also deletes it.</p>
+          <div class="template-list" id="example-list"></div>
+          <button class="btn btn-ghost btn-full" id="remove-examples-btn" style="margin-top:8px;color:var(--danger)">${icon('trash', 15)} Remove these examples</button>
+        </details>` : ''}
       </div>
     </div>
   `;
@@ -389,8 +400,8 @@ export async function renderLogTab(el) {
   if ((await getGoals()).some(g => g.id === 'goal-daily-pt')) {
     renderMorningCard(el.querySelector('#morning-card'), el, { onDone: tickChecklistsFromSession, onExit: () => renderLogTab(el) });
   }
-  const list = el.querySelector('#template-list');
   for (const tpl of templates) {
+    const list = el.querySelector(examples.includes(tpl) ? '#example-list' : '#template-list');
     const tplSessions = recent.filter(s => s.templateId === tpl.id && s.finishedAt && s.startedAt && (s.finishedAt - s.startedAt) > 60000);
     let durationTag = '';
     if (tplSessions.length >= 2) {
@@ -417,6 +428,15 @@ export async function renderLogTab(el) {
   el.querySelector('#dismiss-coach-banner')?.addEventListener('click', () => {
     _pendingCoachNote = null;
     el.querySelector('#coach-pending-banner')?.remove();
+  });
+  el.querySelector('#add-notes-btn').addEventListener('click', () => showPasteTemplateModal(async r => {
+    await renderLogTab(el);
+    showToast(r.count > 1 ? `${r.count} workouts added` : 'Workout added');
+  }));
+  el.querySelector('#remove-examples-btn')?.addEventListener('click', async () => {
+    if (!(await confirmSheet({ title: 'Remove the examples?', body: 'Your own workouts and your history stay.', confirmLabel: 'Remove', danger: true }))) return;
+    for (const t of examples) await deleteTemplate(t.id);
+    await renderLogTab(el);
   });
   el.querySelector('#new-template-btn').addEventListener('click', () => {
     import('./ui-settings.js').then(m => m.showTemplateEditor(el, null, () => renderLogTab(el)));

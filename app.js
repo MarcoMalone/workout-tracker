@@ -77,11 +77,17 @@ async function init() {
       });
     }).catch(() => {});
     // When the freshly-activated SW takes control, reload once so its new assets load.
+    // Not on a first install (nothing old is loaded, and it would wipe the welcome screens),
+    // and never under an open sheet: someone may be pasting notes into it.
+    let firstInstall = !navigator.serviceWorker.controller;
     let swReloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (firstInstall) { firstInstall = false; return; }
       if (swReloaded) return;
       swReloaded = true;
-      window.location.reload();
+      const sheet = document.getElementById('modal-overlay');
+      const go = () => { if (!sheet || sheet.classList.contains('hidden')) window.location.reload(); else setTimeout(go, 1000); };
+      go();
     });
   }
   document.querySelectorAll('.nav-tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));

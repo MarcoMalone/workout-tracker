@@ -36,10 +36,10 @@ function renderOnboarding() {
         <p class="onboard-cta-label">How do you want to start?</p>
         <button class="btn btn-primary btn-full" id="start-splits">Use starter splits <span style="font-weight:400;opacity:.8">— Arms · Legs · Core</span></button>
         <button class="btn btn-secondary btn-full" id="start-build" style="margin-top:8px">Build my own</button>
-        <button class="btn btn-secondary btn-full" id="start-paste" style="margin-top:8px">Paste a template <span style="font-weight:400;opacity:.8">— AI-assisted</span></button>
+        <button class="btn btn-secondary btn-full" id="start-paste" style="margin-top:8px">Add from my notes <span style="font-weight:400;opacity:.8">— paste or upload</span></button>
         <button class="btn btn-ghost btn-full" id="import-btn" style="margin-top:8px">Import Google Sheets history</button>
         <input type="file" id="csv-input" accept=".csv,text/csv" class="hidden">
-        <p class="onboard-note" id="start-note"></p>
+        <p class="onboard-note" id="start-note">Marco’s workouts are included as examples. You can remove them.</p>
       </div>
     `;
     el.querySelector('#start-splits').addEventListener('click', async () => {
@@ -50,7 +50,8 @@ function renderOnboarding() {
     el.querySelector('#start-paste').addEventListener('click', () => {
       showPasteTemplateModal(result => {
         const note = el.querySelector('#start-note');
-        if (note) note.textContent = `Added "${result.name}". Paste another, pick another option, or you're set.`;
+        if (note) note.textContent = `Added ${result.name}.`;
+        showStep(2);
       });
     });
     el.querySelector('#import-btn').addEventListener('click', () => el.querySelector('#csv-input').click());
@@ -64,7 +65,7 @@ function renderOnboarding() {
     el.innerHTML = `
       <div class="onboard-screen">
         <h2 class="onboard-step-title">Anthropic API Key</h2>
-        <p class="onboard-step-sub">Powers the Coach tab. Costs about $0.005 per workout session. Skip anytime — you can add it later in Settings.</p>
+        <p class="onboard-step-sub">Only for the AI coach. Everything else works without it, so you can skip this and add a key later in Settings.</p>
         <input type="password" class="input" id="api-key" placeholder="sk-ant-...">
         <button class="btn btn-primary btn-full" id="save-key-btn" style="margin-top:12px">Save & Continue</button>
         <button class="btn btn-ghost btn-full" id="skip-key-btn" style="margin-top:8px">Skip for now</button>

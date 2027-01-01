@@ -111,7 +111,7 @@ export async function renderSettingsTab(el) {
       <div class="settings-group card">
         <label class="settings-label">Anthropic API Key</label>
         <input type="password" class="input" id="api-key-input" value="${esc(apiKey)}" placeholder="sk-ant-...">
-        <p class="settings-hint" style="margin-top:8px">Only for the optional AI coach. When you ask it something, your workout details and question go to Anthropic using this key. Stored only on this device; never included in a backup.</p>
+        <p class="settings-hint" style="margin-top:8px">Only for the optional AI coach. When you ask it something, your workout details and question go to Anthropic using this key. Stored only on this device; never included in a backup. To get one: sign in at platform.claude.com, buy a small amount of credit, open API keys, tap Create key, and paste it here. Each person uses their own key.</p>
         <div style="display:flex;gap:8px;margin-top:8px">
           <button class="btn btn-secondary settings-save-btn" id="save-api-key" style="flex:1;margin:0">Save Key</button>
           <button class="btn btn-ghost" id="clear-api-key" style="flex:1">Clear</button>
@@ -182,7 +182,7 @@ export async function renderSettingsTab(el) {
         <summary class="section-title" style="margin-top:20px">Workout Templates <span class="collapse-caret">${icon('chevronDown', 14)}</span></summary>
         <div class="settings-group card" id="template-library"></div>
         <button class="btn btn-ghost btn-full" id="add-template-btn" style="margin-top:8px">+ New Template</button>
-        <button class="btn btn-ghost btn-full" id="paste-template-btn" style="margin-top:8px">Paste a template (AI-assisted)</button>
+        <button class="btn btn-ghost btn-full" id="paste-template-btn" style="margin-top:8px">Add from my notes</button>
       </details>
 
       <p class="section-title" style="margin-top:20px">Appearance</p>
@@ -245,10 +245,10 @@ export async function renderSettingsTab(el) {
   wirePrefToggle(el, 'pref-haptics', 'haptics', true);
   wirePrefToggle(el, 'pref-restTimer', 'restTimer', true);
   wirePrefToggle(el, 'pref-restBeep', 'restBeep', false);
-  el.querySelector('#paste-template-btn').addEventListener('click', () => showPasteTemplateModal(async () => {
+  el.querySelector('#paste-template-btn').addEventListener('click', () => showPasteTemplateModal(async r => {
     await renderTemplateLibrary(el.querySelector('#template-library'), el);
     await renderExerciseLibrary(el.querySelector('#exercise-library'), el);
-    showToast('Template added');
+    showToast(r.count > 1 ? `${r.count} workouts added` : 'Workout added');
   }));
   el.querySelector('#save-api-key').addEventListener('click', async () => {
     await setSetting('anthropicApiKey', el.querySelector('#api-key-input').value.trim());
@@ -420,7 +420,7 @@ async function renderTemplateLibrary(container, el) {
   const templates = await getTemplates();
   if (templates.length === 0) { container.innerHTML = '<p style="color:var(--text-3);padding:12px">No templates yet</p>'; return; }
   const shown = tplLibExpanded ? templates : templates.slice(0, COLLAPSE_LIMIT);
-  const rowHtml = t => `<div class="lib-row"><span>${esc(t.name)} <span class="template-tag tag-${esc(t.bodyPartGroup)}">${esc(t.bodyPartGroup)}</span></span><div style="display:flex;gap:4px"><button class="btn btn-ghost lib-edit-btn" style="min-height:36px;font-size:13px" data-id="${esc(t.id)}">Edit</button><button class="btn btn-ghost lib-del-btn" style="min-height:36px;font-size:13px;color:var(--danger)" data-id="${esc(t.id)}">Del</button></div></div>`;
+  const rowHtml = t => `<div class="lib-row"><span>${esc(t.name)} ${t.example ? '<span class="uni-tag">example</span> ' : ''}<span class="template-tag tag-${esc(t.bodyPartGroup)}">${esc(t.bodyPartGroup)}</span></span><div style="display:flex;gap:4px"><button class="btn btn-ghost lib-edit-btn" style="min-height:36px;font-size:13px" data-id="${esc(t.id)}">Edit</button><button class="btn btn-ghost lib-del-btn" style="min-height:36px;font-size:13px;color:var(--danger)" data-id="${esc(t.id)}">Del</button></div></div>`;
   container.innerHTML = shown.map(rowHtml).join('')
     + (templates.length > COLLAPSE_LIMIT ? `<button type="button" class="collapse-toggle" id="tpl-lib-toggle">${tplLibExpanded ? `Show fewer ${icon('chevronUp', 13)}` : `Show all ${templates.length} ${icon('chevronDown', 13)}`}</button>` : '');
   container.querySelectorAll('.lib-del-btn').forEach(btn => {

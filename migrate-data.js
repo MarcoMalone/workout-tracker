@@ -521,6 +521,34 @@ export async function migrateNewTemplates() {
   await ensureUnderhandPulldown();
   await ensureMorningLinks();
   await ensureIsoDose();
+  await ensureExamples();
+}
+
+// ── Marco's workouts as examples on everyone else's phone (Dec 31 2026) ─────────────────
+// Copies with their own IDs, because the original IDs mean "this is Marco's phone" to the
+// syncs above. No weights: each person fills in their own. Legs C is left out, it is his own
+// rehab. Saving an edit drops the `example` flag, so the workout becomes that person's own.
+const EXAMPLE_IDS = ['tpl-arm-a-thrower', 'tpl-arm-b-pitching', 'tpl-legs-a-pitching', 'tpl-legs-b-pitching', 'tpl-arm-a', 'tpl-arm-b', 'tpl-legs-a', 'tpl-legs-b'];
+export function exampleTemplates() {
+  return EXAMPLE_IDS.map((id, i) => {
+    const t = JSON.parse(JSON.stringify(ALL_TEMPLATES.find(x => x.id === id)));
+    if (id === 'tpl-arm-a-thrower') pitchArmA(t);
+    for (const e of t.exercises) delete e.defaultWeight;
+    return { ...t, id: id.replace('tpl-', 'tpl-ex-'), example: true, createdAt: 1798675200000 + i };
+  });
+}
+const EXAMPLES_KEY = 'tplSync_examples_2026_12_31';
+async function ensureExamples() {
+  let marco = false;
+  for (const t of ALL_TEMPLATES) if (await getTemplate(t.id)) { marco = true; break; }
+  if (marco) {
+    // His phone, or his backup restored onto a new one: he has the originals.
+    for (const t of exampleTemplates()) if ((await getTemplate(t.id))?.example) await deleteTemplate(t.id);
+  } else if (!(await getSetting(EXAMPLES_KEY))) {
+    for (const t of exampleTemplates()) await addTemplate(t);
+  }
+  // Once only: an example someone deletes stays deleted.
+  await setSetting(EXAMPLES_KEY, true);
 }
 
 // One-time (1.7.47): Marco's daily PT as ONE checklist goal on the Log home. A day counts

@@ -816,3 +816,18 @@ body.light .log-streak { color: #0b0c0e; }
 .mr-note { font-size: 13px; color: var(--text-2); margin: 6px 0; }
 div.mr-item { cursor: default; padding: 8px 0; }
 .mr-item small { display: block; font-size: 12px; color: var(--text-2); font-weight: 400; margin-top: 2px; }
+
+/* Add from my notes: check screen */
+.pt-error { color: var(--danger); font-size: 13px; line-height: 1.45; margin: 8px 0; }
+.pt-error:empty { margin: 4px 0; }
+.pt-workout { border: 1px solid var(--border); border-radius: var(--r-sm); padding: 12px; margin-bottom: 12px; }
+.pt-row-top { display: flex; gap: 8px; align-items: center; }
+.pt-row-top .input { flex: 1; min-width: 0; }
+.pt-row-top .pt-group { flex: 0 0 92px; }
+.pt-wname { font-weight: 700; }
+.pt-row { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+.pt-row .tpl-mini { font-size: 16px; width: 52px; min-height: 36px; }
+.pt-row .pt-unit, .pt-row .pt-weight { width: 64px; }
+.pt-del { background: none; border: 0; min-width: 40px; min-height: 40px; }
+.pt-match { font-size: 12px; color: var(--text-3); margin: 4px 0 0; }
+.pt-skipped { background: var(--surface-hi); border-radius: var(--r-sm); padding: 10px 12px; margin-bottom: 8px; }
