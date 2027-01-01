@@ -1,1 +1,1 @@
-export { get, put, list, BlobPreconditionFailedError, BlobNotFoundError } from '@vercel/blob';
+export { get, put, del, list, BlobPreconditionFailedError, BlobNotFoundError } from '@vercel/blob';

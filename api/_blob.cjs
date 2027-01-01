@@ -5253,6 +5253,7 @@ var blob_entry_exports = {};
 __export(blob_entry_exports, {
   BlobNotFoundError: () => BlobNotFoundError,
   BlobPreconditionFailedError: () => BlobPreconditionFailedError,
+  del: () => del,
   get: () => get,
   list: () => list,
   put: () => put
@@ -6956,6 +6957,28 @@ var MAX_PRESIGN_CACHE_CONTROL_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 var utf8Encoder = new TextEncoder();
 
 // node_modules/@vercel/blob/dist/index.js
+async function del(urlOrPathname, options) {
+  const urls = Array.isArray(urlOrPathname) ? urlOrPathname : [urlOrPathname];
+  if ((options == null ? void 0 : options.ifMatch) && urls.length > 1) {
+    throw new BlobError("ifMatch can only be used when deleting a single URL.");
+  }
+  const headers = {
+    "content-type": "application/json"
+  };
+  if (options == null ? void 0 : options.ifMatch) {
+    headers["x-if-match"] = options.ifMatch;
+  }
+  await requestApi(
+    "/delete",
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ urls }),
+      signal: options == null ? void 0 : options.abortSignal
+    },
+    options
+  );
+}
 function extractPathnameFromUrl(url) {
   try {
     const parsedUrl = new URL(url);
@@ -7175,6 +7198,7 @@ var completeMultipartUpload2 = createCompleteMultipartUploadMethod({
 0 && (module.exports = {
   BlobNotFoundError,
   BlobPreconditionFailedError,
+  del,
   get,
   list,
   put

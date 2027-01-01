@@ -71,7 +71,8 @@ export function linkMorningGoals(goals) {
 const SETS_RE = /(\d+)(?=\s*×|\s+sets\b|\s+rounds\b)/;
 export const MAX_SETS = 12;
 export const baseSets = (key, dose) => (key === 'wrist' ? 1 : Number((SETS_RE.exec(dose || '') || [])[1]) || 1);
-export const setsOf = it => it.sets || it.rounds || 1;
+// Whole number in range whatever a restored backup holds.
+export const setsOf = it => Math.min(MAX_SETS, Math.max(1, Math.round(Number(it.sets || it.rounds)) || 1));
 export function setSets(it, n) {
   const sets = Math.min(MAX_SETS, Math.max(1, Math.round(n) || 1));
   if (!it.base) it.base = it.rounds ? 3 : baseSets(it.key, it.dose); // runs saved before Dec 31
@@ -85,7 +86,7 @@ export function setSets(it, n) {
 export function chosenSets(runs) {
   const out = {};
   for (const r of (runs || []).slice().sort((a, b) => a.startedAt - b.startedAt)) for (const it of r.items || []) {
-    if (it.picked && it.sets && it.key !== 'cop') out[it.key] = it.sets;
+    if (it.picked && it.sets && it.key !== 'cop') out[it.key] = setsOf(it);
   }
   return out;
 }

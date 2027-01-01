@@ -2,11 +2,11 @@
 // this file only connects it to the private Blob store.
 import { randomUUID } from 'node:crypto';
 // Bundled copy (npm run vendor:blob): this project deploys without an install step.
-import blob from './_blob.cjs';
+import * as blob from './_blob.cjs';
 import { readJsonBody, sameOrigin } from './strava/_strava.js';
 import { handle } from './_messages.js';
 
-const { get, put, list, BlobPreconditionFailedError, BlobNotFoundError } = blob;
+const { get, put, del, list, BlobPreconditionFailedError, BlobNotFoundError } = blob;
 
 const store = {
   async read(path) {
@@ -26,6 +26,7 @@ const store = {
       throw e;
     }
   },
+  async remove(path) { await del(path); },
   async list(prefix) { return (await list({ prefix, limit: 100 })).blobs.map(b => b.pathname); },
 };
 

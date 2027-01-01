@@ -66,6 +66,7 @@ describe('sets', () => {
   });
   it('reads runs saved before sets existed, and keeps the number in range', () => {
     expect(setsOf({ rounds: 2 })).toBe(2);
+    expect(setsOf({ sets: '<img src=x>' })).toBe(1);
     expect(setSets({ key: 'cop', rounds: 2, dose: '2 rounds: x' }, 3)).toMatchObject({ sets: 3, scale: 1, dose: '3 rounds: x' });
     expect(setSets({ key: 'pogo', dose: '' }, 99).sets).toBe(12);
   });

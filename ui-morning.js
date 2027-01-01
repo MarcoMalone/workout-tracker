@@ -13,7 +13,8 @@ const LIVE_KEY = 'morningRun';
 const RUNS_KEY = 'routineRuns';
 
 // Runs can come in through a restored backup, so only well-formed ones are used.
-const validRun = r => r && typeof r.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Number.isFinite(r.startedAt) && Number.isFinite(r.finishedAt) && Array.isArray(r.items);
+const validRun = r => r && typeof r.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Number.isFinite(r.startedAt) && Number.isFinite(r.finishedAt) && Array.isArray(r.items)
+  && r.items.every(it => it && ['ms', 'sets', 'rounds', 'base', 'scale'].every(k => it[k] == null || Number.isFinite(it[k])) && (it.laps == null || (Array.isArray(it.laps) && it.laps.every(Number.isFinite))));
 export const getMorningRuns = async () => { const runs = await getSetting(RUNS_KEY); return Array.isArray(runs) ? runs.filter(validRun) : []; };
 function loadLive() {
   try { const r = JSON.parse(localStorage.getItem(LIVE_KEY) || 'null'); return r && Array.isArray(r.items) ? r : null; } catch (e) { return null; }
@@ -163,7 +164,7 @@ function runScreen(el, run, avg, cb) {
   });
 }
 
-const stepper = n => `<div class="mr-sets"><button class="mr-chip" data-step="-1" aria-label="One set less">−</button><span><b data-n>${n}</b> ${n === 1 ? 'set' : 'sets'}</span><button class="mr-chip" data-step="1" aria-label="One set more">+</button></div>`;
+const stepper = n => `<div class="mr-sets"><button class="mr-chip" data-step="-1" aria-label="One set less">−</button><span><b data-n>${Number(n) || 1}</b> ${n === 1 ? 'set' : 'sets'}</span><button class="mr-chip" data-step="1" aria-label="One set more">+</button></div>`;
 
 // Type in what the timer missed: done or not, minutes and seconds, sets.
 function editSheet(it, ms, avg, onClose) {
@@ -200,7 +201,7 @@ function editSheet(it, ms, avg, onClose) {
 // onTick(session): tick the checklists again after an edit adds something.
 export function showMorningSummary(run, onChange, onTick) {
   const overlay = document.getElementById('modal-overlay');
-  const row = (it, i) => `<button class="mr-sumrow" data-edit="${i}"><span>${esc(it.name)}${it.status === 'done' && setsText(it) ? `<small>${setsText(it)}</small>` : ''}</span><span>${it.status !== 'done' ? '+ Time' : it.ms ? clock(it.ms) : 'done'}</span></button>`;
+  const row = (it, i) => `<button class="mr-sumrow" data-edit="${i}"><span>${esc(it.name)}${it.status === 'done' && setsText(it) ? `<small>${esc(setsText(it))}</small>` : ''}</span><span>${it.status !== 'done' ? '+ Time' : it.ms ? clock(it.ms) : 'done'}</span></button>`;
   overlay.classList.remove('hidden');
   overlay.innerHTML = `<div class="modal-sheet">
     <h2 class="modal-title" style="margin-bottom:2px">${run.slot === 'night' ? 'Night' : 'Morning'} routine</h2>

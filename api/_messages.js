@@ -6,7 +6,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 
 export const KINDS = ['question', 'idea'];
 export const STATUSES = ['new', 'planned', 'done', 'no'];
-const MAX_TEXT = 2000, MAX_NAME = 40, MAX_ITEMS = 300, MAX_REPLIES = 60, MAX_PER_DAY = 30, MAX_PEOPLE = 50;
+const MAX_TEXT = 2000, MAX_NAME = 40, MAX_ITEMS = 300, MAX_REPLIES = 60, MAX_PER_DAY = 30, MAX_PEOPLE = 100;
 const DAY = 86400000;
 const sha = s => createHash('sha256').update(String(s)).digest('hex');
 const fail = (status, error) => { const e = new Error(error); e.status = status; throw e; };
@@ -39,7 +39,8 @@ export async function handle(body, { store, ownerHash, now = Date.now(), newId }
     }
     if (!/^[a-f0-9]{64}$/.test(b.person || '')) fail(400, 'bad_request');
     if (b.action === 'remove') {
-      await update(store, pathOf(b.person), cur => (cur ? { ...cur, items: cur.items.filter(x => x.id !== b.itemId) } : fail(404, 'not_found')));
+      const left = await update(store, pathOf(b.person), cur => (cur ? { ...cur, items: cur.items.filter(x => x.id !== b.itemId) } : fail(404, 'not_found')));
+      if (!left.items.length) await store.remove(pathOf(b.person)); // frees the person's place
       return { removed: b.itemId };
     }
     const text = clean(b.text, MAX_TEXT);

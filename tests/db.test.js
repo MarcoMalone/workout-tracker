@@ -167,6 +167,7 @@ async function seedBackupFixture() {
   await addWalkLog({ id: 'w-1', date: '2026-06-18', durationMinutes: 90, speedMph: 2.2, distanceMiles: 3.3, calories: 450, notes: '' });
   await setSetting('healthContext', 'baseball player, hip PT');
   await setSetting('anthropicApiKey', 'sk-ant-SECRET');
+  await setSetting('messageKey', 'f'.repeat(32));
 }
 
 test('exportAllData snapshots every store and excludes the API key', async () => {
@@ -180,6 +181,7 @@ test('exportAllData snapshots every store and excludes the API key', async () =>
   // settings are preserved EXCEPT the secret key
   expect(data.stores.app_settings.healthContext).toBe('baseball player, hip PT');
   expect(data.stores.app_settings.anthropicApiKey).toBeUndefined();
+  expect(data.stores.app_settings.messageKey).toBeUndefined();
   // and the key must not appear anywhere in the serialized backup
   expect(JSON.stringify(data)).not.toContain('sk-ant-SECRET');
 });

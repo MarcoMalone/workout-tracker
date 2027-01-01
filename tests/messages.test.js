@@ -10,6 +10,7 @@ function setup() {
   const store = {
     read: async p => (files.has(p) ? { data: JSON.parse(files.get(p).s), etag: files.get(p).etag } : null),
     write: async (p, d, etag) => { if ((files.get(p)?.etag ?? null) !== etag) return false; files.set(p, { s: JSON.stringify(d), etag: `e${++v}` }); return true; },
+    remove: async p => { files.delete(p); },
     list: async () => [...files.keys()],
   };
   return { files, store, go: (b, now = 1000) => handle(b, { store, ownerHash, now, newId: () => `m${++n}` }) };
@@ -35,12 +36,14 @@ describe('questions and ideas', () => {
     await expect(go({ action: 'reply', key: BLAKE, itemId: mine[0].id, text: 'x' })).rejects.toMatchObject({ status: 404 });
   });
   it('only Marco can delete one', async () => {
-    const { go } = setup();
+    const { go, files } = setup();
     await go(send(JACK, 'one')); await go(send(JACK, 'two'));
     const p = (await go({ action: 'inbox', code: CODE })).people[0];
     await expect(go({ action: 'remove', code: 'no', person: p.person, itemId: p.items[0].id })).rejects.toMatchObject({ status: 403 });
     await go({ action: 'remove', code: CODE, person: p.person, itemId: p.items[0].id });
     expect((await go({ action: 'load', key: JACK })).items.map(i => i.text)).toEqual(['two']);
+    await go({ action: 'remove', code: CODE, person: p.person, itemId: p.items[1].id });
+    expect(files.size).toBe(0);
   });
   it('needs the code, and is shut when no code is set up', async () => {
     const { go, store } = setup();
