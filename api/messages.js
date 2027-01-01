@@ -26,7 +26,10 @@ const store = {
       throw e;
     }
   },
-  async remove(path) { await del(path); },
+  // Only the version that was read; a newer one stays.
+  async remove(path, etag) {
+    try { await del(path, { ifMatch: etag }); } catch (e) { if (!(e instanceof BlobPreconditionFailedError || e instanceof BlobNotFoundError)) throw e; }
+  },
   async list(prefix) { return (await list({ prefix, limit: 100 })).blobs.map(b => b.pathname); },
 };
 

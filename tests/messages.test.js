@@ -6,14 +6,14 @@ import { countUnread } from '../ui-messages.js';
 const CODE = 'red-blue-green-100', ownerHash = createHash('sha256').update(CODE).digest('hex');
 const JACK = 'a'.repeat(32), BLAKE = 'b'.repeat(32);
 function setup() {
-  const files = new Map(); let v = 0, n = 0;
+  const files = new Map(), hooks = {}; let v = 0, n = 0;
   const store = {
     read: async p => (files.has(p) ? { data: JSON.parse(files.get(p).s), etag: files.get(p).etag } : null),
     write: async (p, d, etag) => { if ((files.get(p)?.etag ?? null) !== etag) return false; files.set(p, { s: JSON.stringify(d), etag: `e${++v}` }); return true; },
-    remove: async p => { files.delete(p); },
+    remove: async (p, etag) => { if (hooks.beforeRemove) await hooks.beforeRemove(); if (files.get(p)?.etag === etag) files.delete(p); },
     list: async () => [...files.keys()],
   };
-  return { files, store, go: (b, now = 1000) => handle(b, { store, ownerHash, now, newId: () => `m${++n}` }) };
+  return { files, hooks, store, go: (b, now = 1000) => handle(b, { store, ownerHash, now, newId: () => `m${++n}` }) };
 }
 const send = (key, text, kind = 'idea', name = 'Jack') => ({ action: 'send', key, name, kind, text });
 
@@ -44,6 +44,14 @@ describe('questions and ideas', () => {
     expect((await go({ action: 'load', key: JACK })).items.map(i => i.text)).toEqual(['two']);
     await go({ action: 'remove', code: CODE, person: p.person, itemId: p.items[1].id });
     expect(files.size).toBe(0);
+  });
+  it('a message sent while the last one is being deleted survives', async () => {
+    const { go, hooks } = setup();
+    await go(send(JACK, 'old'));
+    const p = (await go({ action: 'inbox', code: CODE })).people[0];
+    hooks.beforeRemove = () => go(send(JACK, 'new'));
+    await go({ action: 'remove', code: CODE, person: p.person, itemId: p.items[0].id });
+    expect((await go({ action: 'load', key: JACK })).items.map(i => i.text)).toEqual(['new']);
   });
   it('needs the code, and is shut when no code is set up', async () => {
     const { go, store } = setup();

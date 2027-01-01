@@ -40,7 +40,10 @@ export async function handle(body, { store, ownerHash, now = Date.now(), newId }
     if (!/^[a-f0-9]{64}$/.test(b.person || '')) fail(400, 'bad_request');
     if (b.action === 'remove') {
       const left = await update(store, pathOf(b.person), cur => (cur ? { ...cur, items: cur.items.filter(x => x.id !== b.itemId) } : fail(404, 'not_found')));
-      if (!left.items.length) await store.remove(pathOf(b.person)); // frees the person's place
+      if (!left.items.length) { // free the person's place, unless they wrote again meanwhile
+        const cur = await store.read(pathOf(b.person));
+        if (cur && !cur.data.items.length) await store.remove(pathOf(b.person), cur.etag);
+      }
       return { removed: b.itemId };
     }
     const text = clean(b.text, MAX_TEXT);
