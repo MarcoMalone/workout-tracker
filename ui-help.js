@@ -1,19 +1,14 @@
 import { getSetting } from './db.js';
 import { icon } from './icons.js';
 import { askHelp } from './claude-api.js';
-
-// Opens the user's mail app with a prefilled feedback email to Marco.
-export function openFeedback() {
-  const subject = encodeURIComponent('Workout Tracker — feedback');
-  const body = encodeURIComponent('What I liked:\n\n\nWhat was confusing:\n\n\nBugs:\n\n\nIdeas / what I wish it did:\n\n');
-  window.location.href = `mailto:marco.dileo@cylentra.com?subject=${subject}&body=${body}`;
-}
+import { showMessages } from './ui-messages.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Curated answers — work offline / without an API key. The free-form "Ask" box
 // below uses the coach model when a key is set.
 const FAQ = [
+  { q: 'How do I ask Marco something or suggest a feature?', a: 'Settings → "Ask Marco or suggest a feature". Pick Question or Feature idea, type it and tap Send. Marco reads each one; his replies and the status of your ideas show up in the same place.' },
   { q: 'How do I start and log a workout?', a: 'Log tab → tap a workout template. Do the pre-workout checklist, then log each set — tap the check to mark a set done (a rest timer starts automatically). Use "+ Add Exercise" to add anything, then tap Finish to rate the session and save.' },
   { q: 'Do I need an API key to use the app?', a: 'No — logging, History, Progress, Daily Goals, the Body Check-In map, and Backups all work with no key. Only the Coach tab\'s AI features (pre-workout advice, goal suggestions, and the free-form Help answers) need an Anthropic API key, added in Settings.' },
   { q: 'Where do I log how I feel today?', a: 'Log tab → the "Morning Check-In" card. Rate sleep, energy, soreness, and mood — it becomes a 0–100 readiness score your Coach uses for pre-workout advice.' },
@@ -44,13 +39,13 @@ export function showHelpCenter() {
       <button class="btn btn-secondary btn-full" id="help-ask" style="margin-top:8px">Ask</button>
       <div class="coach-response hidden" id="help-answer"></div>
       <div style="height:1px;background:var(--border);margin:18px 0"></div>
-      <p class="settings-hint" style="margin-bottom:8px">Found a bug or have an idea? It helps the app improve fast.</p>
-      <button class="btn btn-ghost btn-full" id="help-feedback">${icon('mail', 16)} Send feedback</button>
+      <p class="settings-hint" style="margin-bottom:8px">Question for Marco, a bug, or something you want in a future version?</p>
+      <button class="btn btn-ghost btn-full" id="help-feedback">${icon('mail', 16)} Ask Marco or suggest a feature</button>
     </div>
   `;
   const close = () => { overlay.classList.add('hidden'); overlay.innerHTML = ''; };
   overlay.querySelector('#help-dismiss').addEventListener('click', close);
-  overlay.querySelector('#help-feedback').addEventListener('click', openFeedback);
+  overlay.querySelector('#help-feedback').addEventListener('click', showMessages);
   overlay.querySelectorAll('.faq-q').forEach(b => b.addEventListener('click', () => {
     overlay.querySelector('#faq-a-' + b.dataset.i).classList.toggle('hidden');
     b.classList.toggle('open');
@@ -62,7 +57,7 @@ export function showHelpCenter() {
     const btn = overlay.querySelector('#help-ask');
     const apiKey = await getSetting('anthropicApiKey');
     if (!apiKey) {
-      out.textContent = 'Add your Anthropic API key in Settings to ask free-form questions — the FAQ above works without one.';
+      out.textContent = 'Add your Anthropic API key in Settings to ask free-form questions — or use the button below to ask Marco.';
       out.classList.remove('hidden');
       return;
     }

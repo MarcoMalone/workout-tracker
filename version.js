@@ -1,10 +1,19 @@
 // App version + human-readable changelog. Shown in Settings → About, and the
 // newest entry is surfaced once when the version changes (see whatsnew.js).
 // Bump APP_VERSION and prepend an entry when you ship something user-visible.
-export const APP_VERSION = '1.7.59';
+export const APP_VERSION = '1.7.60';
 
 // Newest first. Keep entries short and plain-language — a tester reads these.
 export const CHANGELOG = [
+  {
+    v: '1.7.60',
+    date: '2026-12-31',
+    items: [
+      'Ask Marco or suggest a feature: type a question or an idea in Settings. Marco answers in the app, and ideas show as New, Planned, In the app or Not now.',
+      'Morning and night routine: tap “+ Time” to add an exercise you did but skipped in the timer, or “Edit” to fix a time. It works during a run and later from History.',
+      'Change the number of sets on any routine exercise, and tap “Set done” to time each set. The app remembers your number of sets.',
+    ],
+  },
   {
     v: '1.7.59',
     date: '2026-12-31',

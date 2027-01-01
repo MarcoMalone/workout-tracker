@@ -12,5 +12,8 @@
     "idb": "^8.0.0",
     "jsdom": "^29.1.1",
     "vitest": "^2.0.0"
+  },
+  "dependencies": {
+    "@vercel/blob": "^3.0.1"
   }
 }

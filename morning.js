@@ -65,9 +65,69 @@ export function linkMorningGoals(goals) {
   return changed;
 }
 
+// ── Sets ──
+// An item's usual sets come from its dose text ("3 × 25 sec", "2 sets", "3 rounds").
+// `scale` is sets done / usual sets, so a short day never skews his average time.
+const SETS_RE = /(\d+)(?=\s*×|\s+sets\b|\s+rounds\b)/;
+export const MAX_SETS = 12;
+export const baseSets = (key, dose) => (key === 'wrist' ? 1 : Number((SETS_RE.exec(dose || '') || [])[1]) || 1);
+export const setsOf = it => it.sets || it.rounds || 1;
+export function setSets(it, n) {
+  const sets = Math.min(MAX_SETS, Math.max(1, Math.round(n) || 1));
+  if (!it.base) it.base = it.rounds ? 3 : baseSets(it.key, it.dose); // runs saved before Dec 31
+  if (it.key !== 'wrist') it.dose = (it.dose || '').replace(SETS_RE, sets);
+  it.sets = sets; it.scale = sets / it.base;
+  delete it.rounds;
+  return it;
+}
+// The sets he last chose for each exercise, so a change sticks. Copenhagens are left to
+// the plan (3, or 2 when tired).
+export function chosenSets(runs) {
+  const out = {};
+  for (const r of (runs || []).slice().sort((a, b) => a.startedAt - b.startedAt)) for (const it of r.items || []) {
+    if (it.picked && it.sets && it.key !== 'cop') out[it.key] = it.sets;
+  }
+  return out;
+}
+// "Set done": close the current set's time and keep the exercise running.
+export function markSet(run, now) {
+  if (run.cur == null) return;
+  resumeRun(run, now);
+  settle(run, now);
+  const it = run.items[run.cur];
+  const laps = it.laps || (it.laps = []);
+  laps.push(Math.max(0, it.ms - laps.reduce((a, b) => a + b, 0)));
+  if (laps.length >= setsOf(it)) setSets(it, laps.length + 1);
+}
+// The last set ends when the exercise does; what he timed is what he did.
+function closeSets(it) {
+  if (!it.laps || !it.laps.length) return;
+  const rest = it.ms - it.laps.reduce((a, b) => a + b, 0);
+  if (rest > 2000 || !it.laps.length) it.laps.push(rest);
+  setSets(it, it.laps.length);
+}
+// Fix an item by hand, during a run or afterwards: done without the timer, a wrong time,
+// or a different number of sets. ms null = done, time not known (left out of averages).
+export function editItem(run, now, i, { done, ms = null, sets }) {
+  const it = run.items[i];
+  if (!it) return;
+  if (i === run.cur) markRun(run, now, done ? 'done' : 'skip');
+  it.status = done ? 'done' : run.finishedAt == null ? null : 'skip';
+  if (!done) { it.ms = 0; delete it.laps; delete it.manual; if (run.cur == null && run.finishedAt == null) { run.cur = i; run.curSince = now; } return; }
+  const next = Math.max(0, Math.round(ms || 0));
+  if (Math.floor(next / 1000) !== Math.floor(it.ms / 1000)) { it.ms = next; it.manual = true; delete it.laps; }
+  if (sets && sets !== setsOf(it)) { setSets(it, sets); it.picked = true; delete it.laps; }
+}
+export function setsText(it) {
+  const n = setsOf(it);
+  if (it.laps && it.laps.length > 1) return `${n} sets: ${it.laps.map(clock).join(', ')}`;
+  if (n < 2) return '';
+  return it.ms ? `${n} sets, about ${clock(it.ms / n)} each` : `${n} sets`;
+}
+
 // With a plan (see plan.js) the run follows it; without one it is the full routine, for
 // timing everything once.
-const FULL = MORNING_SECTIONS.map(s => ({ id: s.id, title: s.title, items: s.items.map(([key, name, dose = '', exerciseIds = []]) => ({ key, name, dose, exerciseIds })) }));
+const FULL = MORNING_SECTIONS.map(s => ({ id: s.id, title: s.title, items: s.items.map(([key, name, dose = '', exerciseIds = []]) => { const base = baseSets(key, dose); return { key, name, dose, exerciseIds, base, sets: base, scale: 1 }; }) }));
 export const runSections = run => run.sections || FULL;
 export function newRun(now, date, id, plan = null) {
   const secs = plan ? plan.sections : FULL;
@@ -104,6 +164,7 @@ export function markRun(run, now, status) {
   settle(run, now);
   const i = run.cur;
   run.items[i].status = status;
+  if (status === 'done') closeSets(run.items[i]);
   const open = k => run.items[k].status == null;
   const order = [...run.items.keys()];
   const next = order.slice(i + 1).find(k => open(k) && run.items[k].section === run.items[i].section) ?? order.find(open);
@@ -133,6 +194,7 @@ export function runAsSession(run) {
 export function averageMs(runs) {
   const acc = {};
   for (const r of runs || []) for (const it of doneItems(r)) {
+    if (!(it.ms > 0)) continue; // ticked by hand without a time
     const a = acc[it.key] || (acc[it.key] = { sum: 0, n: 0 });
     a.sum += it.ms / (it.scale || 1); a.n++; // 2 of 3 Copenhagen rounds count as a full-length estimate
   }

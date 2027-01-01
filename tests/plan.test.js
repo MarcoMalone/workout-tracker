@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildPlan, suggestWorkout, CATALOG, doneDates, setRounds } from '../plan.js';
-import { newRun, markRun, finishRun, averageMs, linkMorningGoals, runAsSession, MORNING_SECTIONS } from '../morning.js';
+import { buildPlan, suggestWorkout, CATALOG, doneDates } from '../plan.js';
+import { newRun, markRun, finishRun, averageMs, linkMorningGoals, runAsSession, setSets, MORNING_SECTIONS } from '../morning.js';
 import { itemsCoveredBySession, checklistStatus } from '../metrics.js';
 import { applyPtDec18 } from '../migrate-data.js';
 
@@ -53,8 +53,8 @@ describe('daily plan', () => {
   });
   it('tired means 2 Copenhagen rounds, and they do not shorten the average', () => {
     const cop = sec(buildPlan(none, T, { tired: true }), 'must').items.find(i => i.key === 'cop');
-    expect(cop).toMatchObject({ rounds: 2, est: 220 });
-    const it2 = { key: 'cop', status: 'done', ms: 200000 }; setRounds(it2, 2);
+    expect(cop).toMatchObject({ sets: 2, est: 220, dose: '2 rounds: right 30 sec, 10 bridges, left 30 sec' });
+    const it2 = setSets({ key: 'cop', dose: '3 rounds', status: 'done', ms: 200000 }, 2);
     expect(Math.round(averageMs([{ items: [it2] }]).cop)).toBe(300000);
   });
   it('tonight repeats the isometrics and wrist work, adds what was missed, and skips what was done', () => {

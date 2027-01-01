@@ -5,7 +5,7 @@
 //   Three tiers  everything else, most due first, about 10 minutes per tier.
 //   Tonight      anything required that was missed, the nightly arm work, then stretches.
 // Pure: the caller passes the data in.
-import { MORNING_SECTIONS, averageMs, doneItems } from './morning.js';
+import { MORNING_SECTIONS, averageMs, doneItems, baseSets, setSets, chosenSets } from './morning.js';
 
 export const LIMITS = [15, 30, 45];
 export const NIGHT_LIMIT = 15;
@@ -41,14 +41,12 @@ const EXTRA_ITEMS = [
 // Always placed right behind its partner, never on its own.
 const AFTER = { squattwist: 'squat' };
 const RENAMED = { ninety: 'seatedhip' }; // saved runs from before Dec 29
-const COP_ROUNDS = { 2: '2 rounds: right 30 sec, 10 bridges, left 30 sec', 3: '3 rounds: right 30 sec, 10 bridges, left 30 sec' };
-export const setRounds = (it, n) => { it.rounds = n; it.dose = COP_ROUNDS[n]; it.scale = n / 3; };
 
 export const CATALOG = [
   ...MORNING_SECTIONS.flatMap(s => s.items), ...EXTRA_ITEMS,
 ].map(([key, name, dose = '', exerciseIds = []]) => {
   const [est, every, weight, flags = ''] = RULES[key];
-  return { key, name, dose, exerciseIds, est, every, weight, flags: flags.split(' ') };
+  return { key, name, dose, exerciseIds, base: baseSets(key, dose), est, every, weight, flags: flags.split(' ') };
 });
 const has = (it, f) => it.flags.includes(f);
 const daysBetween = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 86400000);
@@ -79,11 +77,7 @@ export function loadOn(sessions, date) {
   return { shoulder: sets(SHOULDER) >= 6, adductor: sets(ADDUCTOR) >= 3 };
 }
 
-function toItem(it, est, opts) {
-  const o = { key: it.key, name: it.name, dose: it.dose, exerciseIds: it.exerciseIds, est };
-  if (it.key === 'cop') { setRounds(o, opts.tired ? 2 : 3); o.est = Math.round(est * o.scale); }
-  return o;
-}
+const toItem = (it, est, sets) => setSets({ key: it.key, name: it.name, dose: it.dose, exerciseIds: it.exerciseIds, base: it.base, est }, sets);
 const sum = items => items.reduce((n, it) => n + it.est, 0);
 const TIERS = [['t1', 'Do these if you have time'], ['t2', 'Good to add'], ['t3', 'Only if you have lots of time']];
 
@@ -92,7 +86,9 @@ export function buildPlan(data, today, opts = {}, slot = 'morning') {
   const night = slot === 'night';
   const limit = (night ? NIGHT_LIMIT : opts.limit || 30) * 60;
   const avg = averageMs(data.runs);
-  const estOf = it => Math.round(avg[it.key] ? avg[it.key] / 1000 : it.est);
+  const chosen = chosenSets(data.runs);
+  const setsFor = it => (it.key === 'cop' ? (opts.tired ? 2 : 3) : chosen[it.key] || it.base);
+  const estOf = it => Math.round((avg[it.key] ? avg[it.key] / 1000 : it.est) * setsFor(it) / it.base);
   const dates = doneDates(data);
   const load = loadOn(data.sessions, addDays(today, -1));
   const armRest = load.shoulder || !!opts.threw;
@@ -119,7 +115,7 @@ export function buildPlan(data, today, opts = {}, slot = 'morning') {
   const ranked = pool.filter(it => !AFTER[it.key]).map(it => ({ it, s: score(it) })).sort((a, b) => b.s - a.s || byOrder(a.it, b.it)).map(x => x.it);
   const must = ranked.filter(it => has(it, 'must') || (night && has(it, 'night')));
   const picked = new Set(must.map(it => it.key));
-  let used = must.reduce((n, it) => n + toItem(it, estOf(it), opts).est, 0);
+  let used = must.reduce((n, it) => n + estOf(it), 0);
   const pick = it => { for (const x of [it, ...partners(it)]) picked.add(x.key); used += estWith(it); };
   const free = it => !picked.has(it.key) && !(has(it, 'rest') && armRest);
   // Doing the morning must-do list always finishes Daily PT, and Mobility from 30 min up
@@ -129,12 +125,12 @@ export function buildPlan(data, today, opts = {}, slot = 'morning') {
     if (limit >= 1800) ranked.filter(it => has(it, 'mob') && free(it)).slice(0, 2).forEach(pick);
   }
   for (const it of ranked) if (free(it) && used + estWith(it) <= limit) pick(it);
-  const mustItems = pool.filter(it => picked.has(it.key)).sort(byOrder).map(it => toItem(it, estOf(it), opts));
+  const mustItems = pool.filter(it => picked.has(it.key)).sort(byOrder).map(it => toItem(it, estOf(it), setsFor(it)));
   const tiers = TIERS.map(([id, title]) => ({ id, title, items: [] }));
   let acc = 0;
   for (const it of ranked) {
     if (picked.has(it.key)) continue;
-    tiers[acc < 600 ? 0 : acc < 1200 ? 1 : 2].items.push(...[it, ...partners(it)].map(x => toItem(x, estOf(x), opts)));
+    tiers[acc < 600 ? 0 : acc < 1200 ? 1 : 2].items.push(...[it, ...partners(it)].map(x => toItem(x, estOf(x), setsFor(x))));
     acc += estWith(it);
   }
   const notes = [];

@@ -1,7 +1,7 @@
 import { getAllSessions, getRunLogs, getWalkLogs, deleteSession, saveSession, addRunLog, addWalkLog, deleteRunLog, deleteWalkLog } from './db.js';
 import { toast, undoToast } from './ui-feedback.js';
 import { groupExercises, roundSlots } from './supersets.js';
-import { parseDuration, computeRunPace, computeWalkDistance, formatMinSec, formatClock, blankSetsFor } from './ui-log.js';
+import { parseDuration, computeRunPace, computeWalkDistance, formatMinSec, formatClock, blankSetsFor, tickChecklistsFromSession } from './ui-log.js';
 import { icon } from './icons.js';
 import { renderRunGraphs, renderRunDebrief } from './ui-run-detail.js';
 import { cardioBlockHTML, wireCardioBlock, cardioMinutes } from './cardio.js';
@@ -181,7 +181,7 @@ function totalVolume(session) {
 }
 
 function showDetail(el, item, type) {
-  if (type === 'morning') { showMorningSummary(item, () => renderHistoryTab(el)); return; }
+  if (type === 'morning') { showMorningSummary(item, () => renderHistoryTab(el), tickChecklistsFromSession); return; }
   if (type === 'run' || type === 'walk') { showCardioDetail(el, item, type); return; }
   const displayName = n => (n || '').replace(/_/g, ' ');
   el.innerHTML = `

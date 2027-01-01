@@ -1,5 +1,6 @@
 ﻿import { getSetting, setSetting, getExercises, addExercise, deleteExercise, getTemplates, addTemplate, deleteTemplate, getAllSessions, getRunLogs, exportAllData, importAllData, backupSummary, getExerciseUsageCounts, mergeExercises } from './db.js';
-import { showHelpCenter, openFeedback } from './ui-help.js';
+import { showHelpCenter } from './ui-help.js';
+import { showMessages } from './ui-messages.js';
 import { showPasteTemplateModal } from './template-import.js';
 import { buildVariationExercises, deriveVariationGroup, VARIATION_PRESETS } from './variations.js';
 import { toGroups, fromGroups, unlinkGroup } from './template-reorder.js';
@@ -104,7 +105,7 @@ export async function renderSettingsTab(el) {
       <h1 class="tab-title">Settings</h1>
 
       <button class="btn btn-ghost btn-full" id="open-help-center" style="margin-bottom:8px">${icon('helpQuestion', 16)} Help Center &amp; FAQ</button>
-      <button class="btn btn-ghost btn-full" id="send-feedback" style="margin-bottom:18px">${icon('mail', 16)} Send feedback</button>
+      <button class="btn btn-ghost btn-full" id="send-feedback" style="margin-bottom:18px">${icon('mail', 16)} Ask Marco or suggest a feature</button>
 
       <p class="section-title">Coach</p>
       <div class="settings-group card">
@@ -215,7 +216,7 @@ export async function renderSettingsTab(el) {
 
       <p class="section-title" style="margin-top:20px">Data & Privacy</p>
       <div class="settings-group card">
-        <p class="settings-hint"><b style="color:var(--text)">Your data stays on this phone.</b> No account, no server — nothing is uploaded. (The one exception: the optional AI coach sends what you ask to Anthropic, using your own key.) If you clear your browser or lose the phone, your data is gone unless you've exported a backup.</p>
+        <p class="settings-hint"><b style="color:var(--text)">Your workouts stay on this phone.</b> There is no account, and nobody else can see them. Two things are sent only when you use them: the optional AI coach sends what you ask to Anthropic with your own key, and “Ask Marco” sends your name and message to Marco’s private inbox. If you clear your browser or lose the phone, your data is gone unless you've exported a backup.</p>
         <p class="settings-hint" id="last-backup" style="margin-top:6px"></p>
         <button class="btn btn-secondary btn-full" id="export-json-btn">${icon('download', 16)} Export Backup (JSON)</button>
         <button class="btn btn-ghost btn-full" id="restore-json-btn" style="margin-top:8px">${icon('upload', 16)} Restore from Backup</button>
@@ -229,7 +230,7 @@ export async function renderSettingsTab(el) {
         <summary class="section-title" style="margin-top:20px">About <span class="collapse-caret">${icon('chevronDown', 14)}</span></summary>
         <div class="settings-group card">
           <p class="settings-label" style="margin:0">Workout Tracker <span style="color:var(--text-3);font-weight:700">v${esc(APP_VERSION)}</span></p>
-          <p class="settings-hint" style="margin:4px 0 12px">A private, on-device training log — no accounts, no servers.</p>
+          <p class="settings-hint" style="margin:4px 0 12px">A private training log that keeps your workouts on your phone. No accounts.</p>
           <p class="section-title" style="margin-bottom:6px">What's new</p>
           ${CHANGELOG.slice(0, 3).map(c => `<div class="changelog-entry"><span class="changelog-v">v${esc(c.v)} · ${esc(c.date)}</span><ul class="whatsnew-list">${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}
         </div>
@@ -238,7 +239,7 @@ export async function renderSettingsTab(el) {
   `;
 
   el.querySelector('#open-help-center').addEventListener('click', () => showHelpCenter());
-  el.querySelector('#send-feedback').addEventListener('click', () => openFeedback());
+  el.querySelector('#send-feedback').addEventListener('click', () => showMessages());
 
   wirePrefToggle(el, 'pref-keepScreenOn', 'keepScreenOn', true);
   wirePrefToggle(el, 'pref-haptics', 'haptics', true);

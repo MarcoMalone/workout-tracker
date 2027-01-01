@@ -14,6 +14,7 @@ import { mountReferencePhoto } from './ui-exercise-photo.js';
 import { appNow, DAY_START_HOUR } from './appday.js';
 import { cardioBlockHTML, wireCardioBlock } from './cardio.js';
 import { renderMorningCard } from './ui-morning.js';
+import { renderMessagesCard } from './ui-messages.js';
 export { groupExercises, roundSlots, leaveSuperset };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -368,6 +369,7 @@ export async function renderLogTab(el) {
       ${todayChip}
       ${readinessCard}
       <div id="morning-card"></div>
+      <div id="messages-card"></div>
       <div id="daily-goals"></div>
       <div class="log-cardio-row">
         <button class="btn log-cardio-btn cardio-run" id="start-run-btn">${runIcon} Log a Run</button>
@@ -382,6 +384,7 @@ export async function renderLogTab(el) {
       </div>
     </div>
   `;
+  renderMessagesCard(el.querySelector('#messages-card')).catch(() => {});
   // Marco's own routine: only on a device that has his Daily PT list.
   if ((await getGoals()).some(g => g.id === 'goal-daily-pt')) {
     renderMorningCard(el.querySelector('#morning-card'), el, { onDone: tickChecklistsFromSession, onExit: () => renderLogTab(el) });
