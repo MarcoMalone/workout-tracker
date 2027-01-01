@@ -1,9 +1,12 @@
 // POST /api/messages: in-app questions and ideas. Logic and limits are in _messages.js;
 // this file only connects it to the private Blob store.
 import { randomUUID } from 'node:crypto';
-import { get, put, list, BlobPreconditionFailedError, BlobNotFoundError } from '@vercel/blob';
+// Bundled copy (npm run vendor:blob): this project deploys without an install step.
+import blob from './_blob.cjs';
 import { readJsonBody, sameOrigin } from './strava/_strava.js';
 import { handle } from './_messages.js';
+
+const { get, put, list, BlobPreconditionFailedError, BlobNotFoundError } = blob;
 
 const store = {
   async read(path) {
